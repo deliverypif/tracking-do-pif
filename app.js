@@ -132,6 +132,53 @@ var STATE = {
     filters: { dateFrom: '', dateTo: '', driverId: '', platMobil: '', status: '', search: '' }
   },
 
+  etoll: {
+    items: [],
+    rekapSaldo: [],
+    total: 0,
+    page: 1,
+    limit: 15,
+    totalPages: 1,
+    filters: { dateFrom: '', dateTo: '', platMobil: '', jenisMutasi: '', search: '' },
+    loading: false
+  },
+
+  aktivitasArmada: {
+    activeTab: 'laporan', // 'laporan' atau 'rekap-bulanan'
+    laporan: {
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 15,
+      totalPages: 1,
+      summary: {},
+      filters: { dateFrom: '', dateTo: '', driverId: '', platMobil: '', status: '', search: '' }
+    },
+    rekapBulanan: {
+      items: [],
+      grandTotal: {},
+      periode: '',
+      bulan: (new Date()).getMonth() + 1,
+      tahun: (new Date()).getFullYear(),
+      filters: { platMobil: '', driverId: '' }
+    },
+    loading: false
+  },
+
+  modalCost: {
+    kategori: '',
+    photos: ['', '', '', '', '', ''],
+    gps: null,
+    gpsLoading: false,
+    gpsError: ''
+  },
+
+  lightbox: {
+    photos: [],
+    currentIndex: 0,
+    title: ''
+  },
+
   modalPhotos: [],
   modalTargetIds: [],
   modalGps: null,
@@ -369,9 +416,13 @@ function renderApp() {
       '<button type="button" class="nav-btn ' + (STATE.currentPage === 'orders' ? 'active' : '') + '" onclick="navigateTo(\'orders\')">' + ICONS.box + '<span>Delivery Order - PIF</span></button>' +
       '<button type="button" class="nav-btn ' + (STATE.currentPage === 'order-list' ? 'active' : '') + '" onclick="navigateTo(\'order-list\')">' + (ICONS.fileSpreadsheet || ICONS.fileText) + '<span>DO List</span></button>' +
       '<button type="button" class="nav-btn desktop-only-nav ' + (STATE.currentPage === 'monitor' ? 'active' : '') + '" onclick="navigateTo(\'monitor\')">' + ICONS.mapPin + '<span>Tracking</span></button>' +
+      '<button type="button" class="nav-btn ' + (STATE.currentPage === 'etoll' ? 'active' : '') + '" onclick="navigateTo(\'etoll\')">' + (ICONS.creditCard || ICONS.box) + '<span>Top Up E-Toll</span></button>' +
+      '<button type="button" class="nav-btn ' + (STATE.currentPage === 'aktivitas-armada' ? 'active' : '') + '" onclick="navigateTo(\'aktivitas-armada\')">' + (ICONS.activity || ICONS.truck) + '<span>Aktivitas Armada</span></button>' +
       '<button type="button" class="nav-btn desktop-only-nav ' + (STATE.currentPage === 'report' ? 'active' : '') + '" onclick="navigateTo(\'report\')">' + ICONS.fileText + '<span>Laporan</span></button>';
 
     overflowItems =
+      '<button type="button" class="dropdown-item mobile-only-nav ' + (STATE.currentPage === 'etoll' ? 'active' : '') + '" onclick="navigateTo(\'etoll\')">' + (ICONS.creditCard || ICONS.box) + '<span>Top Up E-Toll</span></button>' +
+      '<button type="button" class="dropdown-item mobile-only-nav ' + (STATE.currentPage === 'aktivitas-armada' ? 'active' : '') + '" onclick="navigateTo(\'aktivitas-armada\')">' + (ICONS.activity || ICONS.truck) + '<span>Aktivitas Armada</span></button>' +
       '<button type="button" class="dropdown-item mobile-only-nav ' + (STATE.currentPage === 'order-list' ? 'active' : '') + '" onclick="navigateTo(\'order-list\')">' + (ICONS.fileSpreadsheet || ICONS.fileText) + '<span>Delivery Order List</span></button>' +
       '<button type="button" class="dropdown-item mobile-only-nav ' + (STATE.currentPage === 'monitor' ? 'active' : '') + '" onclick="navigateTo(\'monitor\')">' + ICONS.mapPin + '<span>Tracking Monitor</span></button>' +
       '<button type="button" class="dropdown-item ' + (STATE.currentPage === 'report' && STATE.reportActiveTab === 'orders' ? 'active' : '') + '" onclick="switchReportTab(\'orders\')">' + ICONS.fileText + '<span>Laporan Delivery Order</span></button>' +
@@ -424,6 +475,10 @@ function renderApp() {
     pageBody = renderViaMasterView();
   } else if (STATE.currentPage === 'report') {
     pageBody = renderReportView();
+  } else if (STATE.currentPage === 'etoll') {
+    pageBody = renderETollView();
+  } else if (STATE.currentPage === 'aktivitas-armada') {
+    pageBody = renderAktivitasArmadaView();
   } else if (STATE.currentPage === 'aktivitas-driver') {
     pageBody = renderAktivitasDriverView();
   } else if (STATE.currentPage === 'laporan-aktivitas') {
@@ -497,6 +552,14 @@ function loadActivePageData(forceRefresh, fetchOpts) {
         fetchLaporanAktivitasData(forceRefresh, opts);
       }
       refreshViaFilterDropdownInDom_();
+    });
+  } else if (p === 'etoll') {
+    ensureDropdownsLoaded(forceRefresh, opts).then(function () {
+      fetchETollData(forceRefresh, opts);
+    });
+  } else if (p === 'aktivitas-armada') {
+    ensureDropdownsLoaded(forceRefresh, opts).then(function () {
+      fetchAktivitasArmadaData(forceRefresh, opts);
     });
   } else if (p === 'aktivitas-driver') {
     ensureDropdownsLoaded(forceRefresh, opts).then(function () {
@@ -4640,6 +4703,7 @@ function fetchAktivitasDriverData(forceRefresh, fetchOpts) {
     STATE.aktivitas.active = res.aktivitas || null;
     STATE.aktivitas.lastAktivitas = res.lastAktivitas || null;
     STATE.aktivitas.bbmList = res.bbmList || [];
+    STATE.aktivitas.biayaList = res.biayaList || [];
 
     if (STATE.currentPage === 'aktivitas-driver' && (!isSilent || (changed && !isUiBusyForBackgroundSync()))) {
       renderApp();
@@ -4656,6 +4720,7 @@ function renderAktivitasDriverView() {
   var act = STATE.aktivitas.active;
   var last = STATE.aktivitas.lastAktivitas;
   var bbmList = STATE.aktivitas.bbmList || [];
+  var biayaList = STATE.aktivitas.biayaList || [];
   var heroHtml = '';
 
   if (act) {
@@ -4675,23 +4740,30 @@ function renderAktivitasDriverView() {
               '<span class="badge" style="background:#10b981;color:#ffffff;font-size:12px;padding:4px 10px;font-weight:700">Sedang Berangkat</span>' +
               ' <span class="vehicle-tag" style="background:rgba(255,255,255,0.15);color:#ffffff;border:none">' + escapeHtml(act.idAktivitas) + '</span>' +
             '</div>' +
-            '<h2 class="trip-hero-title">' + ICONS.truck + '<span>' + escapeHtml(act.platMobil) + '</span></h2>' +
-            '<p class="trip-hero-subtitle">' + escapeHtml(act.jenisMobil || 'Armada Operasional') + ' · Berangkat: ' + formatDateTimeID(act.waktuBerangkat) + '</p>' +
+            '<h2 class="trip-hero-title">' + ICONS.truck + '<span>' + escapeHtml(act.platMobil) + ' (' + escapeHtml(act.jenisMobil || 'Armada') + ')</span></h2>' +
+            '<p class="trip-hero-subtitle">KM Awal: <strong>' + formatNumberID(act.kmAwal) + '</strong> · Berangkat: ' + formatDateTimeID(act.waktuBerangkat) + '</p>' +
           '</div>' +
           '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
             fotoKmAwalLink +
             (mapsBerangkat ? '<a class="btn btn-secondary btn-sm" target="_blank" rel="noopener" href="' + escapeHtml(mapsBerangkat) + '">' + ICONS.mapPin + '<span>GPS Berangkat</span></a>' : '') +
           '</div>' +
         '</div>' +
-        '<div class="trip-stat-grid">' +
-          '<div class="trip-stat-item"><span class="trip-stat-label">Odometer Awal</span><span class="trip-stat-value"><span class="odometer-badge">' + formatNumberID(act.kmAwal) + ' KM</span></span></div>' +
-          '<div class="trip-stat-item"><span class="trip-stat-label">Total Isi BBM</span><span class="trip-stat-value">Rp ' + formatNumberID(act.totalBiayaBbm || 0) + '</span></div>' +
-          '<div class="trip-stat-item"><span class="trip-stat-label">Volume BBM</span><span class="trip-stat-value">' + (act.totalLiterBbm || 0) + ' Liter</span></div>' +
-          '<div class="trip-stat-item"><span class="trip-stat-label">Frekuensi BBM</span><span class="trip-stat-value">' + bbmList.length + ' Kali</span></div>' +
+        '<div style="margin-top:16px">' +
+          '<button type="button" class="btn" style="width:100%;background:#10b981;color:#ffffff;padding:14px;font-size:15px;font-weight:700;border-radius:12px;justify-content:center" onclick="openCheckInAktivitasModal()">' +
+            ICONS.check + '<span style="margin-left:8px">Check-In (Tiba Kantor)</span>' +
+          '</button>' +
         '</div>' +
-        '<div class="trip-hero-actions">' +
-          '<button type="button" class="btn btn-emerald" style="padding:12px 20px;font-size:14px" onclick="openBbmModal()">' + ICONS.fuel + '<span>Isi BBM di SPBU</span></button>' +
-          '<button type="button" class="btn btn-navy" style="background:#ffffff;color:#0f172a;padding:12px 20px;font-size:14px" onclick="openCheckInAktivitasModal()">' + ICONS.check + '<span>Check-In (Tiba di Kantor)</span></button>' +
+        '<div style="margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.18)">' +
+          '<div style="font-size:13.5px;font-weight:700;color:#ffffff;margin-bottom:10px">' +
+            'Catat Biaya Perjalanan (Bisa diinput lebih dari 1x selama perjalanan):' +
+          '</div>' +
+          '<div class="driver-cost-grid">' +
+            '<button type="button" class="driver-cost-btn cost-bbm" onclick="openBbmModal()">' + ICONS.fuel + '<span>Isi BBM di SPBU</span></button>' +
+            '<button type="button" class="driver-cost-btn cost-parkir" onclick="openBiayaDriverModal(\'PARKIR\')">' + ICONS.parking + '<span>Biaya Parkir</span></button>' +
+            '<button type="button" class="driver-cost-btn cost-etoll" onclick="openBiayaDriverModal(\'ETOLL\')">' + ICONS.creditCard + '<span>Biaya eToll</span></button>' +
+            '<button type="button" class="driver-cost-btn cost-kuli" onclick="openBiayaDriverModal(\'KULI\')">' + ICONS.users + '<span>Biaya Kuli</span></button>' +
+            '<button type="button" class="driver-cost-btn cost-lain" onclick="openBiayaDriverModal(\'LAIN_LAIN\')">' + ICONS.dollar + '<span>Lain-lain</span></button>' +
+          '</div>' +
         '</div>' +
       '</div>';
   } else {
@@ -4720,47 +4792,97 @@ function renderAktivitasDriverView() {
       '</div>';
   }
 
-  // Riwayat Pengisian BBM Sesi Ini
-  var bbmListHtml = '';
+  // Catatan Biaya Keberangkatan Ini (Sesuai Gambar 2)
+  var biayaListHtml = '';
   if (act) {
-    if (!bbmList.length) {
-      bbmListHtml = '<div class="empty-state" style="padding:28px 16px">Belum ada pengisian BBM selama sesi perjalanan ini. Klik "Isi BBM di SPBU" jika melakukan pengisian bahan bakar.</div>';
-    } else {
-      var itemsHtml = '';
-      for (var b = 0; b < bbmList.length; b++) {
-        var item = bbmList[b];
-        var itemGpsUrl = (item.gpsLat && item.gpsLng) ? buildGoogleMapsUrl(item.gpsLat, item.gpsLng) : '';
-        var itemFotoLink = item.fotoBbm
-          ? '<a class="btn btn-secondary btn-sm" target="_blank" rel="noopener" href="' + escapeHtml(item.fotoBbm) + '">' + ICONS.eye + '<span>Foto Struk</span></a>'
-          : '';
-        var itemGpsBtn = itemGpsUrl
-          ? '<a class="btn btn-secondary btn-sm" target="_blank" rel="noopener" href="' + escapeHtml(itemGpsUrl) + '">' + ICONS.mapPin + '<span>Peta SPBU</span></a>'
-          : '';
+    var allCostCards = [];
 
-        itemsHtml +=
-          '<div class="bbm-item">' +
-            '<div class="bbm-item-left">' +
-              '<div class="bbm-icon-box">' + ICONS.fuel + '</div>' +
-              '<div>' +
-                '<div class="bbm-item-title">' + escapeHtml(item.jenisBbm || 'BBM') + ' · <span class="odometer-badge" style="font-size:11px;padding:2px 6px">' + formatNumberID(item.kmBbm) + ' KM</span></div>' +
-                '<div class="bbm-item-meta">' +
-                  '<span>' + formatDateTimeID(item.waktuBbm) + '</span>' +
-                  (item.catatan ? '<span>· ' + escapeHtml(item.catatan) + '</span>' : '') +
-                '</div>' +
-              '</div>' +
+    for (var bi = 0; bi < biayaList.length; bi++) {
+      var by = biayaList[bi];
+      var byGpsUrl = (by.gpsLat && by.gpsLng) ? buildGoogleMapsUrl(by.gpsLat, by.gpsLng) : '';
+      var rawPhotosJson = JSON.stringify(by.fotoUrls || []).replace(/"/g, '&quot;');
+      var byFotoBtn = (by.fotoUrls && by.fotoUrls.length)
+        ? '<button type="button" class="btn btn-secondary btn-sm" onclick="openPhotoLightbox(' + rawPhotosJson + ', \'Bukti ' + escapeHtml(by.kategori) + '\')">' + ICONS.eye + '<span>Foto (' + by.fotoUrls.length + ')</span></button>'
+        : '';
+      var byGpsLink = byGpsUrl
+        ? '<a href="' + escapeHtml(byGpsUrl) + '" target="_blank" rel="noopener" style="color:#2563eb;font-size:12px;display:inline-flex;align-items:center;gap:3px;text-decoration:none">' + ICONS.mapPin + '<span>GPS: ' + by.gpsLat.toFixed(5) + ', ' + by.gpsLng.toFixed(5) + '</span></a>'
+        : '';
+
+      allCostCards.push({
+        time: by.waktu || by.createdAt,
+        html:
+          '<div class="card" style="padding:14px;margin-bottom:10px;border-left:4px solid var(--primary)">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+              '<div style="font-weight:700;font-size:13.5px;color:#1e293b">' + escapeHtml(by.kategori) + '</div>' +
+              '<div style="font-weight:800;font-size:14px;color:#0f172a">Rp ' + formatNumberID(by.nominal) + '</div>' +
             '</div>' +
-            '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end">' +
-              '<div class="bbm-item-right">' +
-                '<div class="bbm-item-cost">Rp ' + formatNumberID(item.biayaBbm) + '</div>' +
-                '<div class="bbm-item-volume">' + (item.literBbm || 0) + ' Liter</div>' +
+            '<div style="font-size:12.5px;color:#475569;margin-bottom:6px">' + escapeHtml(by.keterangan || '-') + '</div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">' +
+              '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+                '<span style="font-size:11.5px;color:#64748b">' + formatDateTimeID(by.waktu || by.createdAt) + '</span>' +
+                byGpsLink +
               '</div>' +
-              itemFotoLink +
-              itemGpsBtn +
+              byFotoBtn +
             '</div>' +
-          '</div>';
-      }
-      bbmListHtml = '<div class="bbm-timeline">' + itemsHtml + '</div>';
+          '</div>'
+      });
     }
+
+    for (var b2 = 0; b2 < bbmList.length; b2++) {
+      var bb2 = bbmList[b2];
+      var bbGpsUrl = (bb2.gpsLat && bb2.gpsLng) ? buildGoogleMapsUrl(bb2.gpsLat, bb2.gpsLng) : '';
+      var bbFotoArr = bb2.fotoBbm ? [bb2.fotoBbm] : [];
+      var bbPhotosJson = JSON.stringify(bbFotoArr).replace(/"/g, '&quot;');
+      var bbFotoBtn = bb2.fotoBbm
+        ? '<button type="button" class="btn btn-secondary btn-sm" onclick="openPhotoLightbox(' + bbPhotosJson + ', \'Bukti BBM ' + escapeHtml(bb2.jenisBbm) + '\')">' + ICONS.eye + '<span>Foto Struk</span></button>'
+        : '';
+      var bbGpsLink = bbGpsUrl
+        ? '<a href="' + escapeHtml(bbGpsUrl) + '" target="_blank" rel="noopener" style="color:#2563eb;font-size:12px;display:inline-flex;align-items:center;gap:3px;text-decoration:none">' + ICONS.mapPin + '<span>GPS: ' + bb2.gpsLat.toFixed(5) + ', ' + bb2.gpsLng.toFixed(5) + '</span></a>'
+        : '';
+
+      allCostCards.push({
+        time: bb2.waktuBbm || bb2.createdAt,
+        html:
+          '<div class="card" style="padding:14px;margin-bottom:10px;border-left:4px solid #f59e0b">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+              '<div style="font-weight:700;font-size:13.5px;color:#854d0e">BBM (' + escapeHtml(bb2.jenisBbm || 'BBM') + ' · ' + (bb2.literBbm || 0) + ' L)</div>' +
+              '<div style="font-weight:800;font-size:14px;color:#0f172a">Rp ' + formatNumberID(bb2.biayaBbm) + '</div>' +
+            '</div>' +
+            '<div style="font-size:12.5px;color:#475569;margin-bottom:6px">KM Odometer: ' + formatNumberID(bb2.kmBbm) + ' KM' + (bb2.catatan ? ' · ' + escapeHtml(bb2.catatan) : '') + '</div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">' +
+              '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+                '<span style="font-size:11.5px;color:#64748b">' + formatDateTimeID(bb2.waktuBbm || bb2.createdAt) + '</span>' +
+                bbGpsLink +
+              '</div>' +
+              bbFotoBtn +
+            '</div>' +
+          '</div>'
+      });
+    }
+
+    allCostCards.sort(function (x, y) { return (y.time > x.time ? 1 : -1); });
+
+    var cardsHtml = '';
+    if (!allCostCards.length) {
+      cardsHtml = '<div class="empty-state" style="padding:24px 16px">Belum ada biaya tercatat selama keberangkatan ini. Gunakan tombol biaya di atas jika ada pengeluaran di jalan.</div>';
+    } else {
+      for (var ci = 0; ci < allCostCards.length; ci++) {
+        cardsHtml += allCostCards[ci].html;
+      }
+    }
+
+    var totalSemuaKbr = 0;
+    for (var k = 0; k < biayaList.length; k++) totalSemuaKbr += (Number(biayaList[k].nominal) || 0);
+    for (var l = 0; l < bbmList.length; l++) totalSemuaKbr += (Number(bbmList[l].biayaBbm) || 0);
+
+    biayaListHtml =
+      '<div class="card" style="margin-top:20px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">' +
+          '<h3 style="margin:0;font-size:15.5px;font-weight:700">Catatan Biaya Keberangkatan Ini</h3>' +
+          '<div style="font-size:14px;font-weight:800;color:#2563eb">Total: Rp ' + formatNumberID(totalSemuaKbr) + '</div>' +
+        '</div>' +
+        cardsHtml +
+      '</div>';
   }
 
   return (
@@ -4775,7 +4897,7 @@ function renderAktivitasDriverView() {
       '</div>' +
     '</div>' +
     heroHtml +
-    (act ? '<div class="card" style="margin-top:20px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px"><h3 style="margin:0;font-size:16px;font-weight:700">Rincian Pengisian BBM Sesi Ini</h3><button type="button" class="btn btn-secondary btn-sm" onclick="openBbmModal()">' + ICONS.plus + '<span>Catat Isi BBM</span></button></div>' + bbmListHtml + '</div>' : '')
+    biayaListHtml
   );
 }
 
@@ -5908,5 +6030,1601 @@ function handleBarcodeFileScan(files) {
           '</div>';
       }
     });
+}
+
+// ============================================================================
+// REVISI v1.7.0: MODAL BIAYA DRIVER (PARKIR, E-TOLL, KULI, LAIN-LAIN)
+// ============================================================================
+
+function openBiayaDriverModal(kategori) {
+  var act = STATE.aktivitas.active;
+  if (!act) {
+    showToast('Tidak ada perjalanan aktif. Silakan Check-Out Berangkat terlebih dahulu.', 'warning');
+    return;
+  }
+
+  STATE.modalCost = {
+    kategori: kategori,
+    photos: ['', '', '', '', '', ''],
+    gps: null,
+    gpsLoading: true,
+    gpsError: ''
+  };
+
+  var kategoriNames = {
+    'PARKIR': 'Biaya Parkir',
+    'ETOLL': 'Biaya eToll',
+    'KULI': 'Biaya Kuli',
+    'LAIN_LAIN': 'Biaya Lain-lain'
+  };
+  var title = kategoriNames[kategori] || ('Biaya ' + kategori);
+
+  var placeholders = {
+    'PARKIR': 'Contoh: Parkir di Ruko Puri Indah',
+    'ETOLL': 'Contoh: Tol Karang Tengah Barat - Meruya',
+    'KULI': 'Contoh: Ongkos kuli bongkar 50 karton',
+    'LAIN_LAIN': 'Contoh: Isi angin ban serep / tambal ban'
+  };
+  var hintText = placeholders[kategori] || 'Tuliskan keterangan detail pengeluaran...';
+
+  var modalRoot = document.getElementById('modal-root');
+  if (!modalRoot) return;
+
+  modalRoot.innerHTML =
+    '<div class="modal-backdrop" onclick="closeModal()">' +
+      '<div class="modal" style="max-width:540px" onclick="event.stopPropagation()">' +
+        '<div class="modal-header">' +
+          '<h3 class="modal-title">' + ICONS.plus + '<span style="margin-left:6px">' + escapeHtml(title) + '</span></h3>' +
+          '<button type="button" class="modal-close" onclick="closeModal()">' + ICONS.x + '</button>' +
+        '</div>' +
+        '<div class="modal-body">' +
+          '<div id="cost-modal-gps-banner" class="gps-lock-banner loading">' +
+            '<div style="display:flex;align-items:center;gap:6px">' +
+              '<span class="spinner" style="border-top-color:#1e40af;border-left-color:#1e40af"></span>' +
+              '<span>Sedang mengunci posisi GPS...</span>' +
+            '</div>' +
+            '<button type="button" class="btn btn-secondary btn-sm" onclick="retryLockCostGps()">' + ICONS.refresh + '<span>Cek GPS</span></button>' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label">Nominal Biaya (Rp) <span class="req">*</span></label>' +
+            '<input id="cost-input-nominal" class="form-control" type="number" min="1" placeholder="Contoh: 15000" style="font-size:16px;font-weight:700" />' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label">Keterangan <span class="req">* (Wajib diisi)</span></label>' +
+            '<textarea id="cost-input-keterangan" class="form-control" rows="2" placeholder="' + escapeHtml(hintText) + '"></textarea>' +
+            '<span class="form-hint">Jelaskan lokasi/tujuan biaya ini dikeluarkan</span>' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label">Foto Bukti (6 Slot Tersedia · <span class="req">Minimal 1 Foto Wajib</span>)</label>' +
+            '<div id="cost-photo-slots-container">' + renderCostPhotoSlotsHtml_() + '</div>' +
+            '<span class="form-hint">Klik kotak foto di atas untuk memotret struk atau karcis menggunakan kamera HP</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="modal-footer">' +
+          '<button type="button" class="btn btn-secondary" onclick="closeModal()">Batal</button>' +
+          '<button id="btn-submit-cost" type="button" class="btn btn-primary" onclick="submitBiayaDriver()">' +
+            ICONS.check + '<span>Simpan ' + escapeHtml(title) + '</span>' +
+          '</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+  retryLockCostGps();
+}
+
+function renderCostPhotoSlotsHtml_() {
+  var photos = STATE.modalCost.photos || ['', '', '', '', '', ''];
+  var html = '<div class="photo-slots-6-grid">';
+
+  for (var i = 0; i < 6; i++) {
+    var photo = photos[i];
+    var isReq = (i === 0);
+    var isFilled = Boolean(photo);
+    var cardClass = 'photo-slot-card' + (isReq ? ' slot-required' : '') + (isFilled ? ' slot-filled' : '');
+    var badgeClass = isReq ? 'req' : 'opt';
+    var badgeText = isReq ? 'Slot 1 *Wajib' : 'Slot ' + (i + 1);
+
+    var innerContent = '';
+    if (isFilled) {
+      innerContent =
+        '<span class="photo-slot-badge ' + badgeClass + '">' + badgeText + '</span>' +
+        '<button type="button" class="photo-slot-delete-btn" onclick="deleteCostPhotoSlot(' + i + ', event)">' + ICONS.x + '</button>' +
+        '<img src="' + escapeHtml(photo) + '" class="photo-slot-img" alt="Foto ' + (i + 1) + '" />';
+    } else {
+      innerContent =
+        '<span class="photo-slot-badge ' + badgeClass + '">' + badgeText + '</span>' +
+        '<div style="color:#64748b;margin-bottom:2px">' + ICONS.camera + '</div>' +
+        '<div style="font-size:10px;font-weight:600;color:#64748b">' + (isReq ? 'Ambil Foto *' : '+ Foto') + '</div>';
+    }
+
+    html +=
+      '<div class="' + cardClass + '" onclick="triggerCostPhotoSlotInput(' + i + ')">' +
+        innerContent +
+        '<input type="file" id="cost-photo-input-' + i + '" accept="image/*" capture="environment" style="display:none" onchange="handleCostPhotoSelected(' + i + ', this)" />' +
+      '</div>';
+  }
+
+  html += '</div>';
+  return html;
+}
+
+function triggerCostPhotoSlotInput(slotIdx) {
+  var inputEl = document.getElementById('cost-photo-input-' + slotIdx);
+  if (inputEl) {
+    inputEl.value = '';
+    inputEl.click();
+  }
+}
+
+function handleCostPhotoSelected(slotIdx, inputEl) {
+  if (!inputEl || !inputEl.files || !inputEl.files.length) return;
+  var file = inputEl.files[0];
+
+  var reader = new FileReader();
+  reader.onload = function (e) {
+    var rawData = e.target.result;
+    compressImageToDataUrl_(rawData, 1200, 0.75, function (compressedData) {
+      STATE.modalCost.photos[slotIdx] = compressedData;
+      var container = document.getElementById('cost-photo-slots-container');
+      if (container) {
+        container.innerHTML = renderCostPhotoSlotsHtml_();
+      }
+    });
+  };
+  reader.readAsDataURL(file);
+}
+
+function deleteCostPhotoSlot(slotIdx, ev) {
+  if (ev) ev.stopPropagation();
+  STATE.modalCost.photos[slotIdx] = '';
+  var container = document.getElementById('cost-photo-slots-container');
+  if (container) {
+    container.innerHTML = renderCostPhotoSlotsHtml_();
+  }
+}
+
+function retryLockCostGps() {
+  STATE.modalCost.gpsLoading = true;
+  STATE.modalCost.gpsError = '';
+  var banner = document.getElementById('cost-modal-gps-banner');
+  if (banner) {
+    banner.className = 'gps-lock-banner loading';
+    banner.innerHTML =
+      '<div style="display:flex;align-items:center;gap:6px">' +
+        '<span class="spinner" style="border-top-color:#1e40af;border-left-color:#1e40af"></span>' +
+        '<span>Sedang mengunci posisi GPS HP...</span>' +
+      '</div>' +
+      '<button type="button" class="btn btn-secondary btn-sm" onclick="retryLockCostGps()">' + ICONS.refresh + '<span>Cek GPS</span></button>';
+  }
+
+  if (!navigator.geolocation) {
+    onCostGpsError('Browser tidak mendukung GPS');
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    function (pos) {
+      var crd = pos.coords;
+      STATE.modalCost.gps = {
+        lat: crd.latitude,
+        lng: crd.longitude,
+        accuracy: crd.accuracy
+      };
+      STATE.modalCost.gpsLoading = false;
+      var b = document.getElementById('cost-modal-gps-banner');
+      if (b) {
+        b.className = 'gps-lock-banner locked';
+        b.innerHTML =
+          '<div style="display:flex;align-items:center;gap:6px">' +
+            ICONS.check +
+            '<span><strong>GPS Terkunci:</strong> (' + crd.latitude.toFixed(5) + ', ' + crd.longitude.toFixed(5) + ')</span>' +
+          '</div>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="retryLockCostGps()">' + ICONS.refresh + '<span>Perbarui</span></button>';
+      }
+    },
+    function (err) {
+      onCostGpsError(err.message || 'Izin GPS ditolak atau GPS HP mati');
+    },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+  );
+}
+
+function onCostGpsError(msg) {
+  STATE.modalCost.gps = null;
+  STATE.modalCost.gpsLoading = false;
+  STATE.modalCost.gpsError = msg;
+  var b = document.getElementById('cost-modal-gps-banner');
+  if (b) {
+    b.className = 'gps-lock-banner error';
+    b.innerHTML =
+      '<div style="display:flex;align-items:center;gap:6px">' +
+        ICONS.alert +
+        '<span><strong>GPS Belum Terkunci:</strong> Wajib hidupkan GPS HP Anda!</span>' +
+      '</div>' +
+      '<button type="button" class="btn btn-danger btn-sm" style="color:#ffffff" onclick="retryLockCostGps()">' + ICONS.refresh + '<span>Coba Lagi</span></button>';
+  }
+}
+
+function submitBiayaDriver() {
+  var act = STATE.aktivitas.active;
+  if (!act) {
+    showToast('Tidak ada perjalanan aktif.', 'warning');
+    return;
+  }
+
+  var nominalVal = document.getElementById('cost-input-nominal') ? document.getElementById('cost-input-nominal').value.trim() : '';
+  var keteranganVal = document.getElementById('cost-input-keterangan') ? document.getElementById('cost-input-keterangan').value.trim() : '';
+
+  if (!nominalVal || Number(nominalVal) <= 0) {
+    showToast('Nominal biaya wajib diisi lebih dari 0.', 'warning');
+    return;
+  }
+
+  if (!keteranganVal) {
+    showToast('Keterangan biaya wajib ditulis!', 'warning');
+    if (document.getElementById('cost-input-keterangan')) {
+      document.getElementById('cost-input-keterangan').focus();
+    }
+    return;
+  }
+
+  if (!STATE.modalCost.gps) {
+    showToast('Koordinat GPS wajib aktif dan terkunci untuk mencatat biaya.', 'warning');
+    retryLockCostGps();
+    return;
+  }
+
+  var validPhotos = (STATE.modalCost.photos || []).filter(function (p) { return !!p; });
+  if (!validPhotos.length) {
+    showToast('Wajib mengambil minimal 1 foto bukti fisik (Slot 1)!', 'warning');
+    return;
+  }
+
+  var btn = document.getElementById('btn-submit-cost');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span><span>Menyimpan Biaya...</span>';
+  }
+
+  callGasApi('saveBiayaAktivitas', {
+    idAktivitas: act.idAktivitas,
+    kategori: STATE.modalCost.kategori,
+    nominal: Number(nominalVal),
+    keterangan: keteranganVal,
+    gps: STATE.modalCost.gps,
+    photos: validPhotos
+  }).then(function (res) {
+    closeModal();
+    showToast('Biaya ' + STATE.modalCost.kategori + ' sebesar Rp ' + formatNumberID(nominalVal) + ' berhasil disimpan!', 'success');
+    clearApiCache();
+    fetchAktivitasDriverData(true);
+  }).catch(function (err) {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = ICONS.check + '<span>Simpan Biaya</span>';
+    }
+    showToast(err.message, 'error');
+  });
+}
+
+function compressImageToDataUrl_(dataUrl, maxWidth, quality, callback) {
+  var img = new Image();
+  img.onload = function () {
+    var w = img.width;
+    var h = img.height;
+    if (w > maxWidth) {
+      h = Math.round((h * maxWidth) / w);
+      w = maxWidth;
+    }
+    var canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    var ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, w, h);
+    var compressed = canvas.toDataURL('image/jpeg', quality || 0.75);
+    callback(compressed);
+  };
+  img.onerror = function () {
+    callback(dataUrl);
+  };
+  img.src = dataUrl;
+}
+
+// ============================================================================
+// REVISI v1.7.0: MENU TOP UP & MONITORING SALDO E-TOLL (GAMBAR 1)
+// ============================================================================
+
+function fetchETollData(forceRefresh, fetchOpts) {
+  if (!STATE.session || !STATE.session.user) return Promise.resolve();
+  var isSilent = Boolean(fetchOpts && fetchOpts.silent);
+  var f = STATE.etoll.filters;
+
+  if (!isSilent) STATE.etoll.loading = true;
+
+  return callGasApi('listMutasiEToll', {
+    dateFrom: f.dateFrom,
+    dateTo: f.dateTo,
+    platMobil: f.platMobil,
+    jenisMutasi: f.jenisMutasi,
+    search: f.search,
+    page: STATE.etoll.page,
+    limit: STATE.etoll.limit
+  }, { forceRefresh: Boolean(forceRefresh) }).then(function (res) {
+    STATE.etoll.loading = false;
+    STATE.etoll.items = (res && res.items) || [];
+    STATE.etoll.rekapSaldo = (res && res.rekapSaldo) || [];
+    STATE.etoll.total = (res && res.total) || 0;
+    STATE.etoll.page = (res && res.page) || 1;
+    STATE.etoll.totalPages = (res && res.totalPages) || 1;
+
+    if (STATE.currentPage === 'etoll') {
+      var cont = document.getElementById('page-container');
+      if (cont) cont.innerHTML = renderETollView();
+    }
+  }).catch(function (err) {
+    STATE.etoll.loading = false;
+    if (!isSilent) showToast(err.message, 'error');
+  });
+}
+
+function renderETollView() {
+  var f = STATE.etoll.filters;
+  var mobils = (STATE.dropdowns && STATE.dropdowns.mobils) || [];
+
+  var platOpts = '<option value="">Pilih / cari plat...</option>';
+  for (var m = 0; m < mobils.length; m++) {
+    var pVal = mobils[m].platMobil;
+    platOpts += '<option value="' + escapeHtml(pVal) + '" ' + (f.platMobil === pVal ? 'selected' : '') + '>' + escapeHtml(pVal) + '</option>';
+  }
+
+  // Section 1: Rekap Saldo E-Toll per Plat Kendaraan
+  var rekapList = STATE.etoll.rekapSaldo || [];
+  var rekapRowsHtml = '';
+  if (!rekapList.length) {
+    rekapRowsHtml = '<tr><td colspan="7" class="text-center" style="padding:24px;color:#64748b">Belum ada armada aktif untuk saldo e-toll.</td></tr>';
+  } else {
+    for (var r = 0; r < rekapList.length; r++) {
+      var rk = rekapList[r];
+      var lastTopUpStr = rk.lastTopUpDate
+        ? (formatDateID(rk.lastTopUpDate) + (rk.lastTopUpNominal ? '<br/><span style="color:#047857;font-size:11.5px;font-weight:600">+Rp ' + formatNumberID(rk.lastTopUpNominal) + '</span>' : ''))
+        : '<span style="color:#64748b">Belum pernah top up</span>';
+
+      rekapRowsHtml +=
+        '<tr>' +
+          '<td>' +
+            '<div style="font-weight:800;font-size:13.5px;color:#0f172a">' + escapeHtml(rk.platMobil) + '</div>' +
+            '<div style="font-size:11.5px;color:#64748b">' + escapeHtml(rk.jenisKendaraan || 'Mobil') + ' • ' + escapeHtml(rk.jenisMobil || '-') + '</div>' +
+          '</td>' +
+          '<td>Rp ' + formatNumberID(rk.saldoAwal) + '</td>' +
+          '<td style="color:#047857;font-weight:700">+Rp ' + formatNumberID(rk.totalTopUp) + '</td>' +
+          '<td style="color:#be123c;font-weight:700">-Rp ' + formatNumberID(rk.totalTerpakai) + '</td>' +
+          '<td><span class="saldo-pill">Rp ' + formatNumberID(rk.saldoAkhir) + '</span></td>' +
+          '<td>' + lastTopUpStr + '</td>' +
+          '<td>' +
+            '<div style="display:flex;gap:6px">' +
+              '<button type="button" class="btn btn-secondary btn-sm" onclick="openTopUpModal(\'' + escapeHtml(rk.idMobil) + '\')">' + ICONS.plus + '<span>Top Up</span></button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" onclick="openSaldoAwalModal(\'' + escapeHtml(rk.idMobil) + '\')"><span>Saldo Awal</span></button>' +
+            '</div>' +
+          '</td>' +
+        '</tr>';
+    }
+  }
+
+  // Section 2: Riwayat Top Up & Pemakaian E-Toll
+  var items = STATE.etoll.items || [];
+  var mutasiRowsHtml = '';
+  if (!items.length) {
+    mutasiRowsHtml = '<tr><td colspan="7" class="text-center" style="padding:28px;color:#64748b">Belum ada riwayat mutasi e-toll pada filter tanggal ini.</td></tr>';
+  } else {
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var isTopUp = (it.jenisMutasi === 'Top Up');
+      var mutasiBadge = isTopUp
+        ? '<span class="badge-topup">↗ Top Up</span>'
+        : '<span class="badge-pemakaian">↘ Pemakaian Driver</span>';
+      var nominalStr = isTopUp
+        ? '<span style="color:#047857;font-weight:700">+Rp ' + formatNumberID(it.nominal) + '</span>'
+        : '<span style="color:#be123c;font-weight:700">-Rp ' + formatNumberID(Math.abs(it.nominal)) + '</span>';
+
+      mutasiRowsHtml +=
+        '<tr>' +
+          '<td>' +
+            '<div style="font-weight:700">' + formatDateID(it.tanggal) + '</div>' +
+            '<div style="font-size:11.5px;color:#64748b">' + formatDateTimeID(it.waktu || it.createdAt) + '</div>' +
+          '</td>' +
+          '<td style="font-weight:700">' + escapeHtml(it.platMobil) + '</td>' +
+          '<td>' + mutasiBadge + '</td>' +
+          '<td>' +
+            '<div style="font-weight:600">' + escapeHtml(it.namaPetugas || '-') + '</div>' +
+            '<div style="font-size:11.5px;color:#64748b">' + escapeHtml(it.keterangan || '-') + '</div>' +
+          '</td>' +
+          '<td>Rp ' + formatNumberID(it.saldoAwal) + '</td>' +
+          '<td>' + nominalStr + '</td>' +
+          '<td><strong>Rp ' + formatNumberID(it.saldoAkhir) + '</strong></td>' +
+        '</tr>';
+    }
+  }
+
+  return (
+    '<div class="page-header">' +
+      '<div>' +
+        '<h2 class="page-title">Top Up & Monitoring Saldo E-Toll</h2>' +
+        '<p class="page-subtitle">Kelola saldo E-Toll per plat kendaraan. Saldo otomatis berkurang saat Driver/Kurir menginput Biaya eToll.</p>' +
+      '</div>' +
+      '<div class="header-actions">' +
+        '<button type="button" class="btn btn-secondary btn-sm" onclick="resetETollFilter()">' + ICONS.rotateCcw + '<span>Reset Filter</span></button>' +
+        '<button type="button" class="btn btn-emerald btn-sm" onclick="exportETollData(\'excel\')">' + ICONS.fileSpreadsheet + '<span>Export Excel</span></button>' +
+        '<button type="button" class="btn btn-danger btn-sm" onclick="exportETollData(\'pdf\')">' + ICONS.fileText + '<span>Export PDF</span></button>' +
+        '<button type="button" class="btn btn-primary btn-sm" onclick="openTopUpModal()">' + ICONS.plus + '<span>Top Up E-Toll</span></button>' +
+      '</div>' +
+    '</div>' +
+
+    // Filter Bar
+    '<div class="filter-bar" style="margin-bottom:20px">' +
+      '<div class="filter-col">' +
+        '<label class="filter-label">Dari Tgl</label>' +
+        '<input type="date" id="etoll-filter-from" class="form-control" value="' + escapeHtml(f.dateFrom) + '" onchange="onETollFilterChange()" />' +
+      '</div>' +
+      '<div class="filter-col">' +
+        '<label class="filter-label">Sampai Tgl</label>' +
+        '<input type="date" id="etoll-filter-to" class="form-control" value="' + escapeHtml(f.dateTo) + '" onchange="onETollFilterChange()" />' +
+      '</div>' +
+      '<div class="filter-col">' +
+        '<label class="filter-label">Plat Kendaraan</label>' +
+        '<select id="etoll-filter-plat" class="form-control" onchange="onETollFilterChange()">' + platOpts + '</select>' +
+      '</div>' +
+      '<div class="filter-col">' +
+        '<label class="filter-label">Jenis Mutasi</label>' +
+        '<select id="etoll-filter-mutasi" class="form-control" onchange="onETollFilterChange()">' +
+          '<option value="" ' + (!f.jenisMutasi ? 'selected' : '') + '>Pilih jenis mutasi...</option>' +
+          '<option value="Top Up" ' + (f.jenisMutasi === 'Top Up' ? 'selected' : '') + '>Top Up</option>' +
+          '<option value="Pemakaian Driver" ' + (f.jenisMutasi === 'Pemakaian Driver' ? 'selected' : '') + '>Pemakaian Driver</option>' +
+        '</select>' +
+      '</div>' +
+      '<div class="filter-col" style="flex:2">' +
+        '<label class="filter-label">Petugas / Keterangan</label>' +
+        '<input type="text" id="etoll-filter-search" class="form-control" placeholder="Filter petugas / catatan..." value="' + escapeHtml(f.search) + '" onkeyup="onETollSearchKeyup(event)" />' +
+      '</div>' +
+    '</div>' +
+
+    // Card 1: Rekap Saldo
+    '<div class="card" style="margin-bottom:24px">' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">' +
+        '<span style="color:#2563eb">' + (ICONS.creditCard || ICONS.box) + '</span>' +
+        '<h3 style="margin:0;font-size:16px;font-weight:700">Rekap Saldo E-Toll per Plat Kendaraan</h3>' +
+      '</div>' +
+      '<div class="table-responsive">' +
+        '<table class="data-table">' +
+          '<thead>' +
+            '<tr>' +
+              '<th>PLAT KENDARAAN</th>' +
+              '<th>SALDO AWAL</th>' +
+              '<th>TOTAL TOP UP</th>' +
+              '<th>TOTAL TERPAKAI DRIVER</th>' +
+              '<th>SALDO AKHIR</th>' +
+              '<th>TOP UP TERAKHIR</th>' +
+              '<th>AKSI</th>' +
+            '</tr>' +
+          '</thead>' +
+          '<tbody>' + rekapRowsHtml + '</tbody>' +
+        '</table>' +
+      '</div>' +
+    '</div>' +
+
+    // Card 2: Riwayat Mutasi
+    '<div class="card">' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">' +
+        '<span style="color:#2563eb">' + ICONS.fileText + '</span>' +
+        '<h3 style="margin:0;font-size:16px;font-weight:700">Riwayat Top Up & Pemakaian E-Toll (' + STATE.etoll.total + ')</h3>' +
+      '</div>' +
+      '<div class="table-responsive">' +
+        '<table class="data-table">' +
+          '<thead>' +
+            '<tr>' +
+              '<th>TANGGAL</th>' +
+              '<th>PLAT KENDARAAN</th>' +
+              '<th>JENIS MUTASI</th>' +
+              '<th>PETUGAS & KETERANGAN</th>' +
+              '<th>SALDO AWAL</th>' +
+              '<th>NOMINAL</th>' +
+              '<th>SALDO AKHIR</th>' +
+            '</tr>' +
+          '</thead>' +
+          '<tbody>' + mutasiRowsHtml + '</tbody>' +
+        '</table>' +
+      '</div>' +
+      renderPaginationBar(STATE.etoll.page, STATE.etoll.totalPages, STATE.etoll.total, 'changeETollPage') +
+    '</div>'
+  );
+}
+
+function onETollFilterChange() {
+  STATE.etoll.filters.dateFrom = document.getElementById('etoll-filter-from') ? document.getElementById('etoll-filter-from').value : '';
+  STATE.etoll.filters.dateTo = document.getElementById('etoll-filter-to') ? document.getElementById('etoll-filter-to').value : '';
+  STATE.etoll.filters.platMobil = document.getElementById('etoll-filter-plat') ? document.getElementById('etoll-filter-plat').value : '';
+  STATE.etoll.filters.jenisMutasi = document.getElementById('etoll-filter-mutasi') ? document.getElementById('etoll-filter-mutasi').value : '';
+  STATE.etoll.page = 1;
+  fetchETollData(true);
+}
+
+function onETollSearchKeyup(e) {
+  if (e.key === 'Enter') {
+    STATE.etoll.filters.search = e.target.value.trim();
+    STATE.etoll.page = 1;
+    fetchETollData(true);
+  }
+}
+
+function resetETollFilter() {
+  STATE.etoll.filters = { dateFrom: '', dateTo: '', platMobil: '', jenisMutasi: '', search: '' };
+  STATE.etoll.page = 1;
+  fetchETollData(true);
+}
+
+function changeETollPage(newPage) {
+  STATE.etoll.page = newPage;
+  fetchETollData(true);
+}
+
+function openTopUpModal(preselectedIdMobil) {
+  var mobils = (STATE.dropdowns && STATE.dropdowns.mobils) || [];
+  var opts = '<option value="">-- Pilih Kendaraan / Plat --</option>';
+  for (var m = 0; m < mobils.length; m++) {
+    var mob = mobils[m];
+    var sel = (mob.idMobil === preselectedIdMobil || mob.platMobil === preselectedIdMobil) ? 'selected' : '';
+    opts += '<option value="' + escapeHtml(mob.idMobil) + '" ' + sel + '>' + escapeHtml(mob.platMobil) + (mob.jenisMobil ? ' (' + escapeHtml(mob.jenisMobil) + ')' : '') + '</option>';
+  }
+
+  var modalRoot = document.getElementById('modal-root');
+  if (!modalRoot) return;
+
+  modalRoot.innerHTML =
+    '<div class="modal-backdrop" onclick="closeModal()">' +
+      '<div class="modal" style="max-width:460px" onclick="event.stopPropagation()">' +
+        '<div class="modal-header">' +
+          '<h3 class="modal-title">' + ICONS.plus + '<span style="margin-left:6px">Top Up Saldo E-Toll</span></h3>' +
+          '<button type="button" class="modal-close" onclick="closeModal()">' + ICONS.x + '</button>' +
+        '</div>' +
+        '<div class="modal-body">' +
+          '<div class="form-group">' +
+            '<label class="form-label">Plat Kendaraan <span class="req">*</span></label>' +
+            '<select id="topup-input-mobil" class="form-control">' + opts + '</select>' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label">Nominal Top Up (Rp) <span class="req">*</span></label>' +
+            '<input id="topup-input-nominal" class="form-control" type="number" min="1000" step="5000" placeholder="Contoh: 100000" style="font-size:16px;font-weight:700" />' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label">Keterangan / Sumber Dana</label>' +
+            '<input id="topup-input-keterangan" class="form-control" type="text" placeholder="Contoh: Kas Operasional Back Office" value="Top Up Saldo E-Toll" />' +
+          '</div>' +
+        '</div>' +
+        '<div class="modal-footer">' +
+          '<button type="button" class="btn btn-secondary" onclick="closeModal()">Batal</button>' +
+          '<button id="btn-submit-topup" type="button" class="btn btn-primary" onclick="submitTopUpEToll()">' +
+            ICONS.check + '<span>Simpan Top Up</span>' +
+          '</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+}
+
+function submitTopUpEToll() {
+  var idMobil = document.getElementById('topup-input-mobil') ? document.getElementById('topup-input-mobil').value : '';
+  var nominal = document.getElementById('topup-input-nominal') ? document.getElementById('topup-input-nominal').value.trim() : '';
+  var ket = document.getElementById('topup-input-keterangan') ? document.getElementById('topup-input-keterangan').value.trim() : '';
+
+  if (!idMobil) {
+    showToast('Plat kendaraan wajib dipilih.', 'warning');
+    return;
+  }
+  if (!nominal || Number(nominal) <= 0) {
+    showToast('Nominal top up wajib diisi lebih dari 0.', 'warning');
+    return;
+  }
+
+  var btn = document.getElementById('btn-submit-topup');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span><span>Menyimpan Top Up...</span>';
+  }
+
+  callGasApi('topUpEToll', {
+    idMobil: idMobil,
+    nominal: Number(nominal),
+    keterangan: ket
+  }).then(function (res) {
+    closeModal();
+    showToast('Top Up Saldo e-Toll berhasil!', 'success');
+    clearApiCache();
+    fetchETollData(true);
+  }).catch(function (err) {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = ICONS.check + '<span>Simpan Top Up</span>';
+    }
+    showToast(err.message, 'error');
+  });
+}
+
+function openSaldoAwalModal(preselectedIdMobil) {
+  var mobils = (STATE.dropdowns && STATE.dropdowns.mobils) || [];
+  var opts = '<option value="">-- Pilih Kendaraan / Plat --</option>';
+  for (var m = 0; m < mobils.length; m++) {
+    var mob = mobils[m];
+    var sel = (mob.idMobil === preselectedIdMobil || mob.platMobil === preselectedIdMobil) ? 'selected' : '';
+    opts += '<option value="' + escapeHtml(mob.idMobil) + '" ' + sel + '>' + escapeHtml(mob.platMobil) + (mob.jenisMobil ? ' (' + escapeHtml(mob.jenisMobil) + ')' : '') + '</option>';
+  }
+
+  var modalRoot = document.getElementById('modal-root');
+  if (!modalRoot) return;
+
+  modalRoot.innerHTML =
+    '<div class="modal-backdrop" onclick="closeModal()">' +
+      '<div class="modal" style="max-width:440px" onclick="event.stopPropagation()">' +
+        '<div class="modal-header">' +
+          '<h3 class="modal-title">Atur Saldo Awal E-Toll</h3>' +
+          '<button type="button" class="modal-close" onclick="closeModal()">' + ICONS.x + '</button>' +
+        '</div>' +
+        '<div class="modal-body">' +
+          '<div class="form-group">' +
+            '<label class="form-label">Plat Kendaraan <span class="req">*</span></label>' +
+            '<select id="saldoawal-input-mobil" class="form-control">' + opts + '</select>' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label">Saldo Modal Awal (Rp) <span class="req">*</span></label>' +
+            '<input id="saldoawal-input-val" class="form-control" type="number" min="0" placeholder="Contoh: 300000" style="font-size:16px;font-weight:700" />' +
+            '<span class="form-hint">Saldo dasar kartu e-Toll armada ini saat pertama kali beroperasi</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="modal-footer">' +
+          '<button type="button" class="btn btn-secondary" onclick="closeModal()">Batal</button>' +
+          '<button id="btn-submit-saldoawal" type="button" class="btn btn-primary" onclick="submitSaldoAwalEToll()">' +
+            ICONS.check + '<span>Simpan Saldo Awal</span>' +
+          '</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+}
+
+function submitSaldoAwalEToll() {
+  var idMobil = document.getElementById('saldoawal-input-mobil') ? document.getElementById('saldoawal-input-mobil').value : '';
+  var val = document.getElementById('saldoawal-input-val') ? document.getElementById('saldoawal-input-val').value.trim() : '';
+
+  if (!idMobil) {
+    showToast('Plat kendaraan wajib dipilih.', 'warning');
+    return;
+  }
+  if (val === '' || isNaN(val) || Number(val) < 0) {
+    showToast('Saldo awal harus angka >= 0.', 'warning');
+    return;
+  }
+
+  var btn = document.getElementById('btn-submit-saldoawal');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span><span>Menyimpan...</span>';
+  }
+
+  callGasApi('setSaldoAwalEToll', {
+    idMobil: idMobil,
+    saldoAwal: Number(val)
+  }).then(function () {
+    closeModal();
+    showToast('Saldo awal berhasil disetel!', 'success');
+    clearApiCache();
+    fetchETollData(true);
+  }).catch(function (err) {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = ICONS.check + '<span>Simpan Saldo Awal</span>';
+    }
+    showToast(err.message, 'error');
+  });
+}
+
+function exportETollData(type) {
+  var f = STATE.etoll.filters;
+  showToast('Menyiapkan export ' + type.toUpperCase() + ' data E-Toll...', 'info');
+
+  callGasApi('listMutasiEToll', {
+    dateFrom: f.dateFrom,
+    dateTo: f.dateTo,
+    platMobil: f.platMobil,
+    jenisMutasi: f.jenisMutasi,
+    search: f.search,
+    exportAll: true
+  }).then(function (res) {
+    var items = (res && res.items) || [];
+    var rekap = (res && res.rekapSaldo) || [];
+
+    if (type === 'excel') {
+      exportETollToExcel_(items, rekap, f);
+    } else {
+      exportETollToPdf_(items, rekap, f);
+    }
+  }).catch(function (err) {
+    showToast(err.message, 'error');
+  });
+}
+
+function exportETollToExcel_(items, rekap, filter) {
+  if (typeof XLSX === 'undefined') {
+    showToast('Library Excel belum siap.', 'error');
+    return;
+  }
+
+  var wb = XLSX.utils.book_new();
+
+  // Sheet 1: Rekap Saldo per Plat
+  var rekapData = [
+    ['PLAT KENDARAAN', 'JENIS ARMADA', 'SALDO AWAL', 'TOTAL TOP UP', 'TOTAL TERPAKAI', 'SALDO AKHIR', 'TOP UP TERAKHIR']
+  ];
+  for (var r = 0; r < rekap.length; r++) {
+    var rk = rekap[r];
+    rekapData.push([
+      rk.platMobil,
+      (rk.jenisKendaraan || 'Mobil') + ' • ' + (rk.jenisMobil || '-'),
+      rk.saldoAwal,
+      rk.totalTopUp,
+      rk.totalTerpakai,
+      rk.saldoAkhir,
+      rk.lastTopUpDate ? formatDateID(rk.lastTopUpDate) : 'Belum pernah top up'
+    ]);
+  }
+  var wsRekap = XLSX.utils.aoa_to_sheet(rekapData);
+  XLSX.utils.book_append_sheet(wb, wsRekap, 'Rekap Saldo Plat');
+
+  // Sheet 2: Riwayat Mutasi
+  var mutasiData = [
+    ['TANGGAL', 'PLAT KENDARAAN', 'JENIS MUTASI', 'PETUGAS', 'KETERANGAN', 'SALDO AWAL', 'NOMINAL', 'SALDO AKHIR']
+  ];
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    mutasiData.push([
+      it.tanggal,
+      it.platMobil,
+      it.jenisMutasi,
+      it.namaPetugas,
+      it.keterangan,
+      it.saldoAwal,
+      it.nominal,
+      it.saldoAkhir
+    ]);
+  }
+  var wsMutasi = XLSX.utils.aoa_to_sheet(mutasiData);
+  XLSX.utils.book_append_sheet(wb, wsMutasi, 'Riwayat Mutasi');
+
+  XLSX.writeFile(wb, 'Laporan-EToll-PIF-' + getTodayYMD() + '.xlsx');
+  showToast('File Excel E-Toll berhasil diunduh!', 'success');
+}
+
+function exportETollToPdf_(items, rekap, filter) {
+  if (typeof window.jspdf === 'undefined') {
+    window.print();
+    return;
+  }
+
+  var doc = new window.jspdf.jsPDF('landscape', 'pt', 'a4');
+  doc.setFontSize(14);
+  doc.text('Laporan Saldo & Mutasi E-Toll - PIF', 40, 40);
+  doc.setFontSize(9);
+  doc.text('Dicetak pada: ' + new Date().toLocaleString('id-ID'), 40, 56);
+
+  var rekapRows = [];
+  for (var r = 0; r < rekap.length; r++) {
+    var rk = rekap[r];
+    rekapRows.push([
+      rk.platMobil + ' (' + (rk.jenisMobil || '-') + ')',
+      'Rp ' + formatNumberID(rk.saldoAwal),
+      '+Rp ' + formatNumberID(rk.totalTopUp),
+      '-Rp ' + formatNumberID(rk.totalTerpakai),
+      'Rp ' + formatNumberID(rk.saldoAkhir),
+      rk.lastTopUpDate ? formatDateID(rk.lastTopUpDate) : '-'
+    ]);
+  }
+
+  doc.autoTable({
+    startY: 70,
+    head: [['Plat Kendaraan', 'Saldo Awal', 'Total Top Up', 'Total Terpakai Driver', 'Saldo Akhir', 'Top Up Terakhir']],
+    body: rekapRows,
+    theme: 'striped',
+    headStyles: { fillColor: [15, 23, 42] },
+    styles: { fontSize: 8.5 }
+  });
+
+  var finalY = doc.lastAutoTable.finalY + 25;
+  doc.setFontSize(12);
+  doc.text('Riwayat Mutasi E-Toll', 40, finalY);
+
+  var mutasiRows = [];
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    mutasiRows.push([
+      it.tanggal,
+      it.platMobil,
+      it.jenisMutasi,
+      it.namaPetugas,
+      it.keterangan,
+      'Rp ' + formatNumberID(it.saldoAwal),
+      (it.nominal >= 0 ? '+Rp ' : '-Rp ') + formatNumberID(Math.abs(it.nominal)),
+      'Rp ' + formatNumberID(it.saldoAkhir)
+    ]);
+  }
+
+  doc.autoTable({
+    startY: finalY + 10,
+    head: [['Tanggal', 'Plat', 'Mutasi', 'Petugas', 'Keterangan', 'Saldo Awal', 'Nominal', 'Saldo Akhir']],
+    body: mutasiRows,
+    theme: 'grid',
+    headStyles: { fillColor: [37, 99, 235] },
+    styles: { fontSize: 8 }
+  });
+
+  doc.save('Laporan-EToll-PIF-' + getTodayYMD() + '.pdf');
+  showToast('File PDF E-Toll berhasil diunduh!', 'success');
+}
+
+// ============================================================================
+// REVISI v1.7.0: MENU AKTIVITAS ARMADA (GAMBAR 3 & GAMBAR 4)
+// ============================================================================
+
+function fetchAktivitasArmadaData(forceRefresh, fetchOpts) {
+  if (!STATE.session || !STATE.session.user) return Promise.resolve();
+  var isSilent = Boolean(fetchOpts && fetchOpts.silent);
+  var curTab = STATE.aktivitasArmada.activeTab || 'laporan';
+
+  if (!isSilent) STATE.aktivitasArmada.loading = true;
+
+  if (curTab === 'laporan') {
+    var f = STATE.aktivitasArmada.laporan.filters;
+    return callGasApi('listLaporanAktivitasLengkap', {
+      dateFrom: f.dateFrom,
+      dateTo: f.dateTo,
+      driverId: f.driverId,
+      platMobil: f.platMobil,
+      status: f.status,
+      search: f.search,
+      page: STATE.aktivitasArmada.laporan.page,
+      limit: STATE.aktivitasArmada.laporan.limit
+    }, { forceRefresh: Boolean(forceRefresh) }).then(function (res) {
+      STATE.aktivitasArmada.loading = false;
+      STATE.aktivitasArmada.laporan.items = (res && res.items) || [];
+      STATE.aktivitasArmada.laporan.total = (res && res.total) || 0;
+      STATE.aktivitasArmada.laporan.page = (res && res.page) || 1;
+      STATE.aktivitasArmada.laporan.totalPages = (res && res.totalPages) || 1;
+      STATE.aktivitasArmada.laporan.summary = (res && res.summary) || {};
+
+      if (STATE.currentPage === 'aktivitas-armada') {
+        var cont = document.getElementById('page-container');
+        if (cont) cont.innerHTML = renderAktivitasArmadaView();
+      }
+    }).catch(function (err) {
+      STATE.aktivitasArmada.loading = false;
+      if (!isSilent) showToast(err.message, 'error');
+    });
+  } else {
+    var rb = STATE.aktivitasArmada.rekapBulanan;
+    return callGasApi('getRekapBulananPlat', {
+      bulan: rb.bulan,
+      tahun: rb.tahun,
+      platMobil: rb.filters.platMobil,
+      driverId: rb.filters.driverId
+    }, { forceRefresh: Boolean(forceRefresh) }).then(function (res) {
+      STATE.aktivitasArmada.loading = false;
+      STATE.aktivitasArmada.rekapBulanan.items = (res && res.items) || [];
+      STATE.aktivitasArmada.rekapBulanan.grandTotal = (res && res.grandTotal) || {};
+      STATE.aktivitasArmada.rekapBulanan.periode = (res && res.periode) || '';
+
+      if (STATE.currentPage === 'aktivitas-armada') {
+        var cont = document.getElementById('page-container');
+        if (cont) cont.innerHTML = renderAktivitasArmadaView();
+      }
+    }).catch(function (err) {
+      STATE.aktivitasArmada.loading = false;
+      if (!isSilent) showToast(err.message, 'error');
+    });
+  }
+}
+
+function switchAktivitasArmadaTab(tabName) {
+  STATE.aktivitasArmada.activeTab = tabName;
+  var cont = document.getElementById('page-container');
+  if (cont) cont.innerHTML = renderAktivitasArmadaView();
+  fetchAktivitasArmadaData(false);
+}
+
+function renderAktivitasArmadaView() {
+  var curTab = STATE.aktivitasArmada.activeTab || 'laporan';
+  var lapCount = STATE.aktivitasArmada.laporan.total || 0;
+  var rbItems = STATE.aktivitasArmada.rekapBulanan.items || [];
+  var rbCount = rbItems.length || 0;
+
+  var tabPillsHtml =
+    '<div class="tab-pills-wrap">' +
+      '<button type="button" class="tab-pill-btn ' + (curTab === 'laporan' ? 'active' : '') + '" onclick="switchAktivitasArmadaTab(\'laporan\')">' +
+        '<span>Laporan Biaya & KM Armada (' + lapCount + ')</span>' +
+      '</button>' +
+      '<button type="button" class="tab-pill-btn ' + (curTab === 'rekap-bulanan' ? 'active' : '') + '" onclick="switchAktivitasArmadaTab(\'rekap-bulanan\')">' +
+        '<span>Rekap Bulanan per Plat (' + rbCount + ')</span>' +
+      '</button>' +
+    '</div>';
+
+  var tabBodyHtml = (curTab === 'laporan')
+    ? renderLaporanBiayaKMArmadaTab_()
+    : renderRekapBulananPlatTab_();
+
+  var topActionsHtml = '';
+  if (curTab === 'laporan') {
+    topActionsHtml =
+      '<button type="button" class="btn btn-secondary btn-sm" onclick="resetAktivitasLengkapFilter()">' + ICONS.rotateCcw + '<span>Reset Filter</span></button>' +
+      '<button type="button" class="btn btn-emerald btn-sm" onclick="exportAktivitasArmadaData(\'rekap-excel\')">' + ICONS.fileSpreadsheet + '<span>Rekap Excel</span></button>' +
+      '<button type="button" class="btn btn-danger btn-sm" onclick="exportAktivitasArmadaData(\'rekap-pdf\')">' + ICONS.fileText + '<span>Rekap PDF</span></button>' +
+      '<button type="button" class="btn btn-emerald btn-sm" onclick="exportAktivitasArmadaData(\'excel\')">' + ICONS.fileSpreadsheet + '<span>Export Excel</span></button>' +
+      '<button type="button" class="btn btn-danger btn-sm" onclick="exportAktivitasArmadaData(\'pdf\')">' + ICONS.fileText + '<span>Export PDF</span></button>';
+  } else {
+    topActionsHtml =
+      '<button type="button" class="btn btn-secondary btn-sm" onclick="resetRekapBulananFilter()">' + ICONS.rotateCcw + '<span>Reset Filter</span></button>' +
+      '<button type="button" class="btn btn-emerald btn-sm" onclick="exportAktivitasArmadaData(\'excel\')">' + ICONS.fileSpreadsheet + '<span>Export Excel</span></button>' +
+      '<button type="button" class="btn btn-danger btn-sm" onclick="exportAktivitasArmadaData(\'pdf\')">' + ICONS.fileText + '<span>Export PDF</span></button>';
+  }
+
+  return (
+    '<div class="page-header">' +
+      '<div>' +
+        '<h2 class="page-title">Aktivitas Armada</h2>' +
+        '<p class="page-subtitle">Rekapitulasi aktivitas perjalanan armada Driver/Kurir, biaya operasional, titik GPS, foto bukti lapangan, serta rekap bulanan per plat.</p>' +
+      '</div>' +
+      '<div class="header-actions">' + topActionsHtml + '</div>' +
+    '</div>' +
+    tabPillsHtml +
+    tabBodyHtml
+  );
+}
+
+// Sub-Tab 1: Laporan Biaya & KM Armada (Gambar 3)
+function renderLaporanBiayaKMArmadaTab_() {
+  var f = STATE.aktivitasArmada.laporan.filters;
+  var items = STATE.aktivitasArmada.laporan.items || [];
+  var mobils = (STATE.dropdowns && STATE.dropdowns.mobils) || [];
+  var drivers = (STATE.dropdowns && STATE.dropdowns.drivers) || [];
+
+  var drvOpts = '<option value="">Pilih / cari petugas...</option>';
+  for (var d = 0; d < drivers.length; d++) {
+    var dr = drivers[d];
+    drvOpts += '<option value="' + escapeHtml(dr.idKaryawan) + '" ' + (f.driverId === dr.idKaryawan ? 'selected' : '') + '>' + escapeHtml(dr.namaKaryawan) + '</option>';
+  }
+
+  var platOpts = '<option value="">Pilih / cari plat...</option>';
+  for (var m = 0; m < mobils.length; m++) {
+    var pl = mobils[m].platMobil;
+    platOpts += '<option value="' + escapeHtml(pl) + '" ' + (f.platMobil === pl ? 'selected' : '') + '>' + escapeHtml(pl) + '</option>';
+  }
+
+  var rowsHtml = '';
+  if (!items.length) {
+    rowsHtml = '<tr><td colspan="13" class="text-center" style="padding:28px;color:#64748b">Belum ada aktivitas armada pada rentang tanggal dan filter ini.</td></tr>';
+  } else {
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+
+      // Format KM Awal
+      var kmAwalGpsUrl = (it.gpsBerangkatLat && it.gpsBerangkatLng) ? buildGoogleMapsUrl(it.gpsBerangkatLat, it.gpsBerangkatLng) : '';
+      var kmAwalHtml =
+        '<div style="font-weight:700">' + formatNumberID(it.kmAwal) + ' KM</div>' +
+        '<div style="font-size:11.5px;color:#64748b">' + formatDateTimeID(it.waktuBerangkat) + '</div>' +
+        (kmAwalGpsUrl ? '<div style="font-size:11px"><a href="' + escapeHtml(kmAwalGpsUrl) + '" target="_blank" rel="noopener" style="color:#2563eb">GPS: ' + it.gpsBerangkatLat.toFixed(5) + '...</a></div>' : '') +
+        (it.catatanBerangkat ? '<div style="font-size:11px;color:#64748b">Ket: ' + escapeHtml(it.catatanBerangkat) + '</div>' : '');
+
+      // Format KM Akhir
+      var kmAkhirGpsUrl = (it.gpsCheckInLat && it.gpsCheckInLng) ? buildGoogleMapsUrl(it.gpsCheckInLat, it.gpsCheckInLng) : '';
+      var kmAkhirHtml = (it.status === 'Sedang Berangkat')
+        ? '<span class="badge" style="background:#fef3c7;color:#92400e;font-size:11px">Sedang Jalan</span>'
+        : ('<div style="font-weight:700">' + formatNumberID(it.kmAkhir) + ' KM</div>' +
+           '<div style="font-size:11.5px;color:#64748b">' + formatDateTimeID(it.waktuCheckIn) + '</div>' +
+           (kmAkhirGpsUrl ? '<div style="font-size:11px"><a href="' + escapeHtml(kmAkhirGpsUrl) + '" target="_blank" rel="noopener" style="color:#2563eb">GPS: ' + it.gpsCheckInLat.toFixed(5) + '...</a></div>' : ''));
+
+      // Selisih KM
+      var selisihKmHtml = '<div style="font-weight:800;font-size:13px">' + formatNumberID(it.totalKm) + ' KM</div>';
+
+      // BBM
+      var bbmHtml = (it.totalBiayaBbm > 0)
+        ? ('<div style="font-weight:700">Rp ' + formatNumberID(it.totalBiayaBbm) + '</div><div style="font-size:11.5px;color:#64748b">(' + (it.totalLiterBbm || 0) + 'L)</div>')
+        : '<span style="color:#64748b">Rp 0 (0L)</span>';
+
+      // Parkir, eToll, Kuli, Lain
+      var parkirHtml = it.totalBiayaParkir > 0
+        ? ('<div style="font-weight:700;color:#6b21a8">Rp ' + formatNumberID(it.totalBiayaParkir) + '</div>')
+        : '<span style="color:#94a3b8">Rp 0</span>';
+
+      var etollHtml = it.totalBiayaEtoll > 0
+        ? ('<div style="font-weight:700;color:#0369a1">Rp ' + formatNumberID(it.totalBiayaEtoll) + '</div>')
+        : '<span style="color:#94a3b8">Rp 0</span>';
+
+      var kuliHtml = it.totalBiayaKuli > 0
+        ? ('<div style="font-weight:700;color:#15803d">Rp ' + formatNumberID(it.totalBiayaKuli) + '</div>')
+        : '<span style="color:#94a3b8">Rp 0</span>';
+
+      var lainHtml = it.totalBiayaLain > 0
+        ? ('<div style="font-weight:700;color:#334155">Rp ' + formatNumberID(it.totalBiayaLain) + '</div>')
+        : '<span style="color:#94a3b8">Rp 0</span>';
+
+      // Total Biaya
+      var totalBiayaHtml = '<div style="font-weight:800;font-size:13.5px;color:#0f172a">Rp ' + formatNumberID(it.totalBiayaSemua) + '</div>';
+
+      // Foto Lightbox Button
+      var photoCount = (it.photos && it.photos.length) || 0;
+      var rawPhotosJson = JSON.stringify(it.photos || []).replace(/"/g, '&quot;');
+      var fotoBtnHtml = (photoCount > 0)
+        ? ('<button type="button" class="btn btn-secondary btn-sm" onclick="openPhotoLightbox(' + rawPhotosJson + ', \'Foto Perjalanan ' + escapeHtml(it.platMobil) + '\')">' +
+            ICONS.eye + '<span style="margin-left:4px">Lihat Foto (' + photoCount + ')</span>' +
+           '</button>')
+        : '<span style="color:#94a3b8;font-size:11.5px">Tidak ada foto</span>';
+
+      rowsHtml +=
+        '<tr>' +
+          '<td>' +
+            '<div style="font-weight:700">' + formatDateID(it.tanggal) + '</div>' +
+            '<div style="font-size:11px;color:#64748b">' + escapeHtml(it.idAktivitas) + '</div>' +
+          '</td>' +
+          '<td>' +
+            '<div style="font-weight:700">' + escapeHtml(it.namaDriver) + '</div>' +
+            '<div style="font-size:11px;color:#64748b">Driver PIF</div>' +
+          '</td>' +
+          '<td>' +
+            '<div style="font-weight:800">' + escapeHtml(it.platMobil) + '</div>' +
+            '<div style="font-size:11.5px;color:#64748b">' + escapeHtml(it.jenisMobil || 'Armada') + '</div>' +
+          '</td>' +
+          '<td>' + kmAwalHtml + '</td>' +
+          '<td>' + kmAkhirHtml + '</td>' +
+          '<td>' + selisihKmHtml + '</td>' +
+          '<td>' + bbmHtml + '</td>' +
+          '<td>' + parkirHtml + '</td>' +
+          '<td>' + etollHtml + '</td>' +
+          '<td>' + kuliHtml + '</td>' +
+          '<td>' + lainHtml + '</td>' +
+          '<td>' + totalBiayaHtml + '</td>' +
+          '<td>' + fotoBtnHtml + '</td>' +
+        '</tr>';
+    }
+  }
+
+  return (
+    // Filter Bar
+    '<div class="filter-bar" style="margin-bottom:18px">' +
+      '<div class="filter-col">' +
+        '<label class="filter-label">Dari Tgl</label>' +
+        '<input type="date" id="akt-lap-from" class="form-control" value="' + escapeHtml(f.dateFrom) + '" onchange="onAktivitasLengkapFilterChange()" />' +
+      '</div>' +
+      '<div class="filter-col">' +
+        '<label class="filter-label">Sampai Tgl</label>' +
+        '<input type="date" id="akt-lap-to" class="form-control" value="' + escapeHtml(f.dateTo) + '" onchange="onAktivitasLengkapFilterChange()" />' +
+      '</div>' +
+      '<div class="filter-col">' +
+        '<label class="filter-label">Petugas</label>' +
+        '<select id="akt-lap-driver" class="form-control" onchange="onAktivitasLengkapFilterChange()">' + drvOpts + '</select>' +
+      '</div>' +
+      '<div class="filter-col">' +
+        '<label class="filter-label">Plat Kendaraan</label>' +
+        '<select id="akt-lap-plat" class="form-control" onchange="onAktivitasLengkapFilterChange()">' + platOpts + '</select>' +
+      '</div>' +
+      '<div class="filter-col">' +
+        '<label class="filter-label">Status</label>' +
+        '<select id="akt-lap-status" class="form-control" onchange="onAktivitasLengkapFilterChange()">' +
+          '<option value="" ' + (!f.status ? 'selected' : '') + '>Pilih status...</option>' +
+          '<option value="Sedang Berangkat" ' + (f.status === 'Sedang Berangkat' ? 'selected' : '') + '>Sedang Berangkat</option>' +
+          '<option value="Selesai" ' + (f.status === 'Selesai' ? 'selected' : '') + '>Selesai</option>' +
+        '</select>' +
+      '</div>' +
+    '</div>' +
+
+    // Table
+    '<div class="card">' +
+      '<div class="table-responsive">' +
+        '<table class="data-table">' +
+          '<thead>' +
+            '<tr>' +
+              '<th>TANGGAL</th>' +
+              '<th>PETUGAS</th>' +
+              '<th>PLAT KENDARAAN</th>' +
+              '<th>KM AWAL</th>' +
+              '<th>KM AKHIR</th>' +
+              '<th>SELISIH KM</th>' +
+              '<th>BBM</th>' +
+              '<th>PARKIR</th>' +
+              '<th>ETOLL</th>' +
+              '<th>KULI</th>' +
+              '<th>LAIN-LAIN</th>' +
+              '<th>TOTAL BIAYA</th>' +
+              '<th>FOTO</th>' +
+            '</tr>' +
+          '</thead>' +
+          '<tbody>' + rowsHtml + '</tbody>' +
+        '</table>' +
+      '</div>' +
+      renderPaginationBar(STATE.aktivitasArmada.laporan.page, STATE.aktivitasArmada.laporan.totalPages, STATE.aktivitasArmada.laporan.total, 'changeAktivitasLengkapPage') +
+    '</div>'
+  );
+}
+
+function onAktivitasLengkapFilterChange() {
+  STATE.aktivitasArmada.laporan.filters.dateFrom = document.getElementById('akt-lap-from') ? document.getElementById('akt-lap-from').value : '';
+  STATE.aktivitasArmada.laporan.filters.dateTo = document.getElementById('akt-lap-to') ? document.getElementById('akt-lap-to').value : '';
+  STATE.aktivitasArmada.laporan.filters.driverId = document.getElementById('akt-lap-driver') ? document.getElementById('akt-lap-driver').value : '';
+  STATE.aktivitasArmada.laporan.filters.platMobil = document.getElementById('akt-lap-plat') ? document.getElementById('akt-lap-plat').value : '';
+  STATE.aktivitasArmada.laporan.filters.status = document.getElementById('akt-lap-status') ? document.getElementById('akt-lap-status').value : '';
+  STATE.aktivitasArmada.laporan.page = 1;
+  fetchAktivitasArmadaData(true);
+}
+
+function resetAktivitasLengkapFilter() {
+  STATE.aktivitasArmada.laporan.filters = { dateFrom: '', dateTo: '', driverId: '', platMobil: '', status: '', search: '' };
+  STATE.aktivitasArmada.laporan.page = 1;
+  fetchAktivitasArmadaData(true);
+}
+
+function changeAktivitasLengkapPage(newPage) {
+  STATE.aktivitasArmada.laporan.page = newPage;
+  fetchAktivitasArmadaData(true);
+}
+
+// Sub-Tab 2: Rekap Bulanan per Plat (Gambar 4)
+function renderRekapBulananPlatTab_() {
+  var rb = STATE.aktivitasArmada.rekapBulanan;
+  var items = rb.items || [];
+  var gt = rb.grandTotal || {};
+  var mobils = (STATE.dropdowns && STATE.dropdowns.mobils) || [];
+  var drivers = (STATE.dropdowns && STATE.dropdowns.drivers) || [];
+
+  var bulanList = [
+    { num: 1, name: 'Januari' }, { num: 2, name: 'Februari' }, { num: 3, name: 'Maret' },
+    { num: 4, name: 'April' }, { num: 5, name: 'Mei' }, { num: 6, name: 'Juni' },
+    { num: 7, name: 'Juli' }, { num: 8, name: 'Agustus' }, { num: 9, name: 'September' },
+    { num: 10, name: 'Oktober' }, { num: 11, name: 'November' }, { num: 12, name: 'Desember' }
+  ];
+  var bulanOpts = '';
+  for (var b = 0; b < bulanList.length; b++) {
+    var bln = bulanList[b];
+    bulanOpts += '<option value="' + bln.num + '" ' + (rb.bulan === bln.num ? 'selected' : '') + '>' + bln.name + '</option>';
+  }
+
+  var curYear = new Date().getFullYear();
+  var tahunOpts = '';
+  for (var y = curYear - 2; y <= curYear + 1; y++) {
+    tahunOpts += '<option value="' + y + '" ' + (rb.tahun === y ? 'selected' : '') + '>' + y + '</option>';
+  }
+
+  var platOpts = '<option value="">Pilih / cari plat...</option>';
+  for (var m = 0; m < mobils.length; m++) {
+    var pl = mobils[m].platMobil;
+    platOpts += '<option value="' + escapeHtml(pl) + '" ' + (rb.filters.platMobil === pl ? 'selected' : '') + '>' + escapeHtml(pl) + '</option>';
+  }
+
+  var drvOpts = '<option value="">Pilih / cari petugas...</option>';
+  for (var d = 0; d < drivers.length; d++) {
+    var dr = drivers[d];
+    drvOpts += '<option value="' + escapeHtml(dr.idKaryawan) + '" ' + (rb.filters.driverId === dr.idKaryawan ? 'selected' : '') + '>' + escapeHtml(dr.namaKaryawan) + '</option>';
+  }
+
+  var rowsHtml = '';
+  if (!items.length) {
+    rowsHtml = '<tr><td colspan="11" class="text-center" style="padding:28px;color:#64748b">Belum ada data rekap armada untuk periode ini.</td></tr>';
+  } else {
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var bbmStr = it.totalBbm > 0
+        ? ('<div style="font-weight:700">Rp ' + formatNumberID(it.totalBbm) + '</div><div style="font-size:11px;color:#64748b">' + it.totalLiterBbm + ' L</div>')
+        : '<div style="color:#64748b">Rp 0</div><div style="font-size:11px;color:#94a3b8">0 L</div>';
+
+      rowsHtml +=
+        '<tr>' +
+          '<td class="text-center">' + it.no + '</td>' +
+          '<td>' +
+            '<div style="font-weight:800;font-size:13.5px">' + escapeHtml(it.platMobil) + '</div>' +
+            '<div style="font-size:11px;color:#64748b">' + escapeHtml(it.jenisKendaraan || 'Mobil') + '</div>' +
+          '</td>' +
+          '<td>' + escapeHtml(it.jenisMobil || '-') + '</td>' +
+          '<td class="text-center font-bold">' + it.totalTrip + '</td>' +
+          '<td class="font-bold">' + formatNumberID(it.selisihKm) + ' KM</td>' +
+          '<td>' + bbmStr + '</td>' +
+          '<td>Rp ' + formatNumberID(it.totalParkir) + '</td>' +
+          '<td>Rp ' + formatNumberID(it.totalEtoll) + '</td>' +
+          '<td>Rp ' + formatNumberID(it.totalKuli) + '</td>' +
+          '<td>Rp ' + formatNumberID(it.totalLain) + '</td>' +
+          '<td style="font-weight:800;font-size:13.5px">Rp ' + formatNumberID(it.totalSemua) + '</td>' +
+        '</tr>';
+    }
+
+    // Baris Grand Total (Dark)
+    rowsHtml +=
+      '<tr class="grand-total-row">' +
+        '<td colspan="3" style="font-size:13.5px;letter-spacing:0.5px">GRAND TOTAL (' + (gt.totalPlat || items.length) + ' Plat)</td>' +
+        '<td class="text-center" style="font-size:14px">' + (gt.totalTrip || 0) + '</td>' +
+        '<td style="font-size:13.5px">' + formatNumberID(gt.selisihKm || 0) + ' KM</td>' +
+        '<td>' +
+          '<div>Rp ' + formatNumberID(gt.totalBbm || 0) + '</div>' +
+          '<div style="font-size:11px;color:#94a3b8">' + (gt.totalLiterBbm || 0) + ' L</div>' +
+        '</td>' +
+        '<td>Rp ' + formatNumberID(gt.totalParkir || 0) + '</td>' +
+        '<td>Rp ' + formatNumberID(gt.totalEtoll || 0) + '</td>' +
+        '<td>Rp ' + formatNumberID(gt.totalKuli || 0) + '</td>' +
+        '<td>Rp ' + formatNumberID(gt.totalLain || 0) + '</td>' +
+        '<td class="grand-total-highlight">Rp ' + formatNumberID(gt.totalSemua || 0) + '</td>' +
+      '</tr>';
+  }
+
+  return (
+    // Filter Bar
+    '<div class="filter-bar" style="margin-bottom:18px">' +
+      '<div class="filter-col">' +
+        '<label class="filter-label">Bulan</label>' +
+        '<select id="akt-rb-bulan" class="form-control" onchange="onRekapBulananFilterChange()">' + bulanOpts + '</select>' +
+      '</div>' +
+      '<div class="filter-col">' +
+        '<label class="filter-label">Tahun</label>' +
+        '<select id="akt-rb-tahun" class="form-control" onchange="onRekapBulananFilterChange()">' + tahunOpts + '</select>' +
+      '</div>' +
+      '<div class="filter-col">' +
+        '<label class="filter-label">Plat Kendaraan</label>' +
+        '<select id="akt-rb-plat" class="form-control" onchange="onRekapBulananFilterChange()">' + platOpts + '</select>' +
+      '</div>' +
+      '<div class="filter-col">' +
+        '<label class="filter-label">Petugas</label>' +
+        '<select id="akt-rb-driver" class="form-control" onchange="onRekapBulananFilterChange()">' + drvOpts + '</select>' +
+      '</div>' +
+    '</div>' +
+
+    // Card Table
+    '<div class="card">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">' +
+        '<div style="font-size:14px;font-weight:700;color:#0f172a">' +
+          'Periode Rekap: <span style="color:#2563eb">' + escapeHtml(rb.periode || 'Bulan Berjalan') + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="table-responsive">' +
+        '<table class="data-table">' +
+          '<thead>' +
+            '<tr>' +
+              '<th>NO</th>' +
+              '<th>PLAT KENDARAAN</th>' +
+              '<th>JENIS / TIPE</th>' +
+              '<th class="text-center">TOTAL TRIP</th>' +
+              '<th>SELISIH KM</th>' +
+              '<th>TOTAL BBM</th>' +
+              '<th>TOTAL PARKIR</th>' +
+              '<th>TOTAL ETOLL</th>' +
+              '<th>TOTAL UANG KULI</th>' +
+              '<th>TOTAL LAIN-LAIN</th>' +
+              '<th>TOTAL SEMUA</th>' +
+            '</tr>' +
+          '</thead>' +
+          '<tbody>' + rowsHtml + '</tbody>' +
+        '</table>' +
+      '</div>' +
+    '</div>'
+  );
+}
+
+function onRekapBulananFilterChange() {
+  STATE.aktivitasArmada.rekapBulanan.bulan = parseInt(document.getElementById('akt-rb-bulan').value, 10);
+  STATE.aktivitasArmada.rekapBulanan.tahun = parseInt(document.getElementById('akt-rb-tahun').value, 10);
+  STATE.aktivitasArmada.rekapBulanan.filters.platMobil = document.getElementById('akt-rb-plat') ? document.getElementById('akt-rb-plat').value : '';
+  STATE.aktivitasArmada.rekapBulanan.filters.driverId = document.getElementById('akt-rb-driver') ? document.getElementById('akt-rb-driver').value : '';
+  fetchAktivitasArmadaData(true);
+}
+
+function resetRekapBulananFilter() {
+  var now = new Date();
+  STATE.aktivitasArmada.rekapBulanan.bulan = now.getMonth() + 1;
+  STATE.aktivitasArmada.rekapBulanan.tahun = now.getFullYear();
+  STATE.aktivitasArmada.rekapBulanan.filters = { platMobil: '', driverId: '' };
+  fetchAktivitasArmadaData(true);
+}
+
+function exportAktivitasArmadaData(exportType) {
+  var curTab = STATE.aktivitasArmada.activeTab || 'laporan';
+  showToast('Menyiapkan export ' + exportType.toUpperCase() + '...', 'info');
+
+  if (curTab === 'laporan') {
+    var f = STATE.aktivitasArmada.laporan.filters;
+    callGasApi('listLaporanAktivitasLengkap', {
+      dateFrom: f.dateFrom,
+      dateTo: f.dateTo,
+      driverId: f.driverId,
+      platMobil: f.platMobil,
+      status: f.status,
+      search: f.search,
+      exportAll: true
+    }).then(function (res) {
+      var items = (res && res.items) || [];
+      var sum = (res && res.summary) || {};
+      if (exportType === 'excel' || exportType === 'rekap-excel') {
+        exportLaporanLengkapToExcel_(items, sum, f);
+      } else {
+        exportLaporanLengkapToPdf_(items, sum, f);
+      }
+    }).catch(function (err) {
+      showToast(err.message, 'error');
+    });
+  } else {
+    var rb = STATE.aktivitasArmada.rekapBulanan;
+    callGasApi('getRekapBulananPlat', {
+      bulan: rb.bulan,
+      tahun: rb.tahun,
+      platMobil: rb.filters.platMobil,
+      driverId: rb.filters.driverId
+    }).then(function (res) {
+      var items = (res && res.items) || [];
+      var gt = (res && res.grandTotal) || {};
+      var per = (res && res.periode) || '';
+      if (exportType === 'excel') {
+        exportRekapBulananToExcel_(items, gt, per);
+      } else {
+        exportRekapBulananToPdf_(items, gt, per);
+      }
+    }).catch(function (err) {
+      showToast(err.message, 'error');
+    });
+  }
+}
+
+function exportLaporanLengkapToExcel_(items, summary, filter) {
+  if (typeof XLSX === 'undefined') {
+    showToast('Library Excel belum siap.', 'error');
+    return;
+  }
+
+  var data = [
+    ['TANGGAL', 'PETUGAS', 'PLAT KENDARAAN', 'JENIS', 'STATUS', 'KM AWAL', 'KM AKHIR', 'SELISIH KM', 'TOTAL BBM (RP)', 'LITER BBM', 'PARKIR (RP)', 'ETOLL (RP)', 'KULI (RP)', 'LAIN-LAIN (RP)', 'TOTAL BIAYA (RP)', 'CATATAN']
+  ];
+
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    data.push([
+      it.tanggal,
+      it.namaDriver,
+      it.platMobil,
+      it.jenisMobil,
+      it.status,
+      it.kmAwal,
+      it.kmAkhir !== null ? it.kmAkhir : '',
+      it.totalKm,
+      it.totalBiayaBbm,
+      it.totalLiterBbm,
+      it.totalBiayaParkir,
+      it.totalBiayaEtoll,
+      it.totalBiayaKuli,
+      it.totalBiayaLain,
+      it.totalBiayaSemua,
+      (it.catatanBerangkat ? 'Brgkt: ' + it.catatanBerangkat : '') + (it.catatanCheckIn ? ' · Tiba: ' + it.catatanCheckIn : '')
+    ]);
+  }
+
+  var wb = XLSX.utils.book_new();
+  var ws = XLSX.utils.aoa_to_sheet(data);
+  XLSX.utils.book_append_sheet(wb, ws, 'Laporan Biaya & KM Armada');
+  XLSX.writeFile(wb, 'Laporan-Aktivitas-Armada-' + getTodayYMD() + '.xlsx');
+  showToast('File Excel Laporan Armada berhasil diunduh!', 'success');
+}
+
+function exportLaporanLengkapToPdf_(items, summary, filter) {
+  if (typeof window.jspdf === 'undefined') {
+    window.print();
+    return;
+  }
+
+  var doc = new window.jspdf.jsPDF('landscape', 'pt', 'a4');
+  doc.setFontSize(14);
+  doc.text('Laporan Biaya & KM Armada - PIF', 40, 40);
+  doc.setFontSize(9);
+  doc.text('Dicetak pada: ' + new Date().toLocaleString('id-ID'), 40, 56);
+
+  var rows = [];
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    rows.push([
+      it.tanggal,
+      it.namaDriver,
+      it.platMobil,
+      it.kmAwal,
+      it.kmAkhir !== null ? it.kmAkhir : '-',
+      it.totalKm + ' KM',
+      'Rp ' + formatNumberID(it.totalBiayaBbm),
+      'Rp ' + formatNumberID(it.totalBiayaParkir),
+      'Rp ' + formatNumberID(it.totalBiayaEtoll),
+      'Rp ' + formatNumberID(it.totalBiayaKuli),
+      'Rp ' + formatNumberID(it.totalBiayaLain),
+      'Rp ' + formatNumberID(it.totalBiayaSemua)
+    ]);
+  }
+
+  doc.autoTable({
+    startY: 70,
+    head: [['Tanggal', 'Petugas', 'Plat', 'KM Awal', 'KM Akhir', 'Selisih', 'BBM', 'Parkir', 'eToll', 'Kuli', 'Lain', 'Total Biaya']],
+    body: rows,
+    theme: 'grid',
+    headStyles: { fillColor: [15, 23, 42] },
+    styles: { fontSize: 7.5 }
+  });
+
+  doc.save('Laporan-Biaya-KM-Armada-' + getTodayYMD() + '.pdf');
+  showToast('File PDF Laporan Armada berhasil diunduh!', 'success');
+}
+
+function exportRekapBulananToExcel_(items, grandTotal, periode) {
+  if (typeof XLSX === 'undefined') {
+    showToast('Library Excel belum siap.', 'error');
+    return;
+  }
+
+  var data = [
+    ['Periode Rekap: ' + (periode || '')],
+    ['NO', 'PLAT KENDARAAN', 'JENIS / TIPE', 'TOTAL TRIP', 'SELISIH KM', 'TOTAL BBM (RP)', 'LITER BBM', 'TOTAL PARKIR', 'TOTAL ETOLL', 'TOTAL UANG KULI', 'TOTAL LAIN-LAIN', 'TOTAL SEMUA']
+  ];
+
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    data.push([
+      it.no,
+      it.platMobil,
+      it.jenisMobil,
+      it.totalTrip,
+      it.selisihKm,
+      it.totalBbm,
+      it.totalLiterBbm,
+      it.totalParkir,
+      it.totalEtoll,
+      it.totalKuli,
+      it.totalLain,
+      it.totalSemua
+    ]);
+  }
+
+  data.push([
+    'GRAND TOTAL',
+    grandTotal.totalPlat + ' Plat',
+    '',
+    grandTotal.totalTrip,
+    grandTotal.selisihKm,
+    grandTotal.totalBbm,
+    grandTotal.totalLiterBbm,
+    grandTotal.totalParkir,
+    grandTotal.totalEtoll,
+    grandTotal.totalKuli,
+    grandTotal.totalLain,
+    grandTotal.totalSemua
+  ]);
+
+  var wb = XLSX.utils.book_new();
+  var ws = XLSX.utils.aoa_to_sheet(data);
+  XLSX.utils.book_append_sheet(wb, ws, 'Rekap Bulanan Plat');
+  XLSX.writeFile(wb, 'Rekap-Bulanan-Plat-' + (periode ? periode.replace(/\s+/g, '-') : getTodayYMD()) + '.xlsx');
+  showToast('File Excel Rekap Bulanan berhasil diunduh!', 'success');
+}
+
+function exportRekapBulananToPdf_(items, grandTotal, periode) {
+  if (typeof window.jspdf === 'undefined') {
+    window.print();
+    return;
+  }
+
+  var doc = new window.jspdf.jsPDF('landscape', 'pt', 'a4');
+  doc.setFontSize(14);
+  doc.text('Rekapitulasi Bulanan per Plat Kendaraan - PIF', 40, 40);
+  doc.setFontSize(10);
+  doc.text('Periode: ' + (periode || '-'), 40, 56);
+
+  var rows = [];
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    rows.push([
+      it.no,
+      it.platMobil,
+      it.jenisMobil,
+      it.totalTrip,
+      it.selisihKm + ' KM',
+      'Rp ' + formatNumberID(it.totalBbm) + ' (' + it.totalLiterBbm + 'L)',
+      'Rp ' + formatNumberID(it.totalParkir),
+      'Rp ' + formatNumberID(it.totalEtoll),
+      'Rp ' + formatNumberID(it.totalKuli),
+      'Rp ' + formatNumberID(it.totalLain),
+      'Rp ' + formatNumberID(it.totalSemua)
+    ]);
+  }
+
+  rows.push([
+    'TOTAL',
+    (grandTotal.totalPlat || items.length) + ' Plat',
+    '-',
+    grandTotal.totalTrip,
+    grandTotal.selisihKm + ' KM',
+    'Rp ' + formatNumberID(grandTotal.totalBbm) + ' (' + grandTotal.totalLiterBbm + 'L)',
+    'Rp ' + formatNumberID(grandTotal.totalParkir),
+    'Rp ' + formatNumberID(grandTotal.totalEtoll),
+    'Rp ' + formatNumberID(grandTotal.totalKuli),
+    'Rp ' + formatNumberID(grandTotal.totalLain),
+    'Rp ' + formatNumberID(grandTotal.totalSemua)
+  ]);
+
+  doc.autoTable({
+    startY: 70,
+    head: [['No', 'Plat Kendaraan', 'Jenis/Tipe', 'Total Trip', 'Selisih KM', 'Total BBM', 'Parkir', 'eToll', 'Uang Kuli', 'Lain-lain', 'Total Semua']],
+    body: rows,
+    theme: 'grid',
+    headStyles: { fillColor: [15, 23, 42] },
+    styles: { fontSize: 8 }
+  });
+
+  doc.save('Rekap-Bulanan-Plat-' + (periode ? periode.replace(/\s+/g, '-') : getTodayYMD()) + '.pdf');
+  showToast('File PDF Rekap Bulanan berhasil diunduh!', 'success');
+}
+
+// ============================================================================
+// LIGHTBOX VIEWER POPUP MODAL (FOTO UKURAN BESAR & GALERI)
+// ============================================================================
+
+function openPhotoLightbox(photos, title) {
+  if (!photos) return;
+  var photoList = [];
+
+  if (Array.isArray(photos)) {
+    photoList = photos.map(function (p) {
+      if (typeof p === 'object' && p.url) return p;
+      return { label: '', url: String(p) };
+    });
+  } else if (typeof photos === 'string') {
+    photoList = [{ label: '', url: photos }];
+  }
+
+  if (!photoList.length) {
+    showToast('Tidak ada foto untuk ditampilkan.', 'info');
+    return;
+  }
+
+  STATE.lightbox = {
+    photos: photoList,
+    currentIndex: 0,
+    title: title || 'Galeri Foto'
+  };
+
+  renderLightboxModal_();
+}
+
+function renderLightboxModal_() {
+  var lb = STATE.lightbox;
+  var curItem = lb.photos[lb.currentIndex] || { label: '', url: '' };
+
+  var thumbsHtml = '';
+  if (lb.photos.length > 1) {
+    for (var t = 0; t < lb.photos.length; t++) {
+      thumbsHtml +=
+        '<img src="' + escapeHtml(lb.photos[t].url) + '" class="lightbox-thumb ' + (t === lb.currentIndex ? 'active' : '') + '" onclick="selectLightboxIndex(' + t + ')" alt="Thumb ' + (t + 1) + '" />';
+    }
+  }
+
+  var modalRoot = document.getElementById('modal-root');
+  if (!modalRoot) return;
+
+  modalRoot.innerHTML =
+    '<div class="lightbox-modal" onclick="closeLightbox()">' +
+      '<div class="lightbox-content" onclick="event.stopPropagation()">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;width:100%;color:#ffffff;margin-bottom:12px">' +
+          '<div style="font-weight:700;font-size:15px">' + escapeHtml(lb.title) + (lb.photos.length > 1 ? ' (' + (lb.currentIndex + 1) + ' / ' + lb.photos.length + ')' : '') + '</div>' +
+          '<button type="button" class="btn btn-secondary btn-sm" style="background:rgba(255,255,255,0.2);color:#ffffff;border:none" onclick="closeLightbox()">' + ICONS.x + '</button>' +
+        '</div>' +
+        '<img src="' + escapeHtml(curItem.url) + '" class="lightbox-img" alt="Foto Lightbox" />' +
+        (curItem.label ? '<div style="color:#e2e8f0;font-size:13px;margin-top:8px;font-weight:600">' + escapeHtml(curItem.label) + '</div>' : '') +
+        (thumbsHtml ? '<div class="lightbox-thumbs">' + thumbsHtml + '</div>' : '') +
+      '</div>' +
+    '</div>';
+}
+
+function selectLightboxIndex(idx) {
+  STATE.lightbox.currentIndex = idx;
+  renderLightboxModal_();
+}
+
+function closeLightbox() {
+  closeModal();
 }
 

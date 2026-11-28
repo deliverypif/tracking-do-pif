@@ -1689,6 +1689,339 @@ table.data-table {
   background: #f8fafc;
 }
 
+/* ==========================================================================
+   REVISI v1.7.0: E-TOLL, BIAYA ARMADA & REKAP BULANAN
+   ========================================================================== */
+
+/* Badges Mutasi E-Toll */
+.badge-topup {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.badge-pemakaian {
+  background: #fff1f2;
+  color: #be123c;
+  border: 1px solid #fecdd3;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.saldo-pill {
+  background: #e0e7ff;
+  color: #3730a3;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  display: inline-block;
+}
+
+/* Grid Tombol Biaya di HP Driver (Sesuai Gambar 2) */
+.driver-cost-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 14px;
+  margin-bottom: 16px;
+}
+
+.driver-cost-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: left;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.driver-cost-btn:active {
+  transform: scale(0.97);
+}
+
+.driver-cost-btn.cost-bbm {
+  background: #fef9c3;
+  color: #854d0e;
+  border-color: #fde047;
+}
+
+.driver-cost-btn.cost-parkir {
+  background: #f3e8ff;
+  color: #6b21a8;
+  border-color: #e9d5ff;
+}
+
+.driver-cost-btn.cost-etoll {
+  background: #e0f2fe;
+  color: #0369a1;
+  border-color: #bae6fd;
+}
+
+.driver-cost-btn.cost-kuli {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+.driver-cost-btn.cost-lain {
+  background: #f8fafc;
+  color: #334155;
+  border-color: #e2e8f0;
+  grid-column: span 2;
+  justify-content: center;
+}
+
+/* 6 Slot Foto Upload Modal */
+.photo-slots-6-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 8px;
+}
+
+@media (min-width: 768px) {
+  .photo-slots-6-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+.photo-slot-card {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border: 2px dashed #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: hidden;
+  transition: all 0.2s ease;
+  padding: 6px;
+  text-align: center;
+}
+
+.photo-slot-card:hover {
+  border-color: var(--primary);
+  background: #f1f5f9;
+}
+
+.photo-slot-card.slot-required {
+  border-color: #f59e0b;
+  background: #fffbeb;
+}
+
+.photo-slot-card.slot-filled {
+  border-style: solid;
+  border-color: #10b981;
+  background: #ffffff;
+  padding: 0;
+}
+
+.photo-slot-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 5px;
+  border-radius: 4px;
+  z-index: 2;
+}
+
+.photo-slot-badge.req {
+  background: #f59e0b;
+  color: #ffffff;
+}
+
+.photo-slot-badge.opt {
+  background: #94a3b8;
+  color: #ffffff;
+}
+
+.photo-slot-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-slot-delete-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ef4444;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  z-index: 3;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+
+/* GPS Lock Status Banner */
+.gps-lock-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  margin-bottom: 14px;
+}
+
+.gps-lock-banner.locked {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+}
+
+.gps-lock-banner.loading {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+}
+
+.gps-lock-banner.error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+/* Tab Pills for Aktivitas Armada (Gambar 3 & 4) */
+.tab-pills-wrap {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.tab-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: 9999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.tab-pill-btn:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.tab-pill-btn.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+/* Grand Total Dark Table Row (Gambar 4) */
+.grand-total-row {
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  font-weight: 800 !important;
+}
+
+.grand-total-row td {
+  color: #f8fafc !important;
+  border-color: #1e293b !important;
+  padding: 14px 12px !important;
+  background: #0f172a !important;
+}
+
+.grand-total-highlight {
+  color: #34d399 !important;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* Lightbox Modal */
+.lightbox-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: rgba(15, 23, 42, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.lightbox-content {
+  max-width: 95vw;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+
+.lightbox-img {
+  max-width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+}
+
+.lightbox-thumbs {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  overflow-x: auto;
+  max-width: 90vw;
+  padding: 6px;
+}
+
+.lightbox-thumb {
+  width: 52px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0.6;
+  border: 2px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.lightbox-thumb.active {
+  opacity: 1;
+  border-color: #38bdf8;
+  transform: scale(1.05);
+}
+
 
 
 
