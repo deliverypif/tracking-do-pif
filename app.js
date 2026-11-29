@@ -6072,7 +6072,7 @@ function openBiayaDriverModal(kategori) {
 
   modalRoot.innerHTML =
     '<div class="modal-backdrop" onclick="closeModal()">' +
-      '<div class="modal" style="max-width:540px" onclick="event.stopPropagation()">' +
+      '<div class="modal-panel" style="max-width:540px" onclick="event.stopPropagation()">' +
         '<div class="modal-header">' +
           '<h3 class="modal-title">' + ICONS.plus + '<span style="margin-left:6px">' + escapeHtml(title) + '</span></h3>' +
           '<button type="button" class="modal-close" onclick="closeModal()">' + ICONS.x + '</button>' +
@@ -6580,7 +6580,7 @@ function openTopUpModal(preselectedIdMobil) {
 
   modalRoot.innerHTML =
     '<div class="modal-backdrop" onclick="closeModal()">' +
-      '<div class="modal" style="max-width:460px" onclick="event.stopPropagation()">' +
+      '<div class="modal-panel" style="max-width:460px" onclick="event.stopPropagation()">' +
         '<div class="modal-header">' +
           '<h3 class="modal-title">' + ICONS.plus + '<span style="margin-left:6px">Top Up Saldo E-Toll</span></h3>' +
           '<button type="button" class="modal-close" onclick="closeModal()">' + ICONS.x + '</button>' +
@@ -6661,7 +6661,7 @@ function openSaldoAwalModal(preselectedIdMobil) {
 
   modalRoot.innerHTML =
     '<div class="modal-backdrop" onclick="closeModal()">' +
-      '<div class="modal" style="max-width:440px" onclick="event.stopPropagation()">' +
+      '<div class="modal-panel" style="max-width:440px" onclick="event.stopPropagation()">' +
         '<div class="modal-header">' +
           '<h3 class="modal-title">Atur Saldo Awal E-Toll</h3>' +
           '<button type="button" class="modal-close" onclick="closeModal()">' + ICONS.x + '</button>' +
