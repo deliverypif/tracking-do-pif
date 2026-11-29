@@ -17,6 +17,7 @@ var STATE = {
 
   dashboardStats: null,
   dashboardRecent: [],
+  dashboardFilter: 'ALL',
 
   orders: {
     items: [],
@@ -821,7 +822,7 @@ function fetchDashboardData(forceRefresh, fetchOpts) {
     cacheKey: 'dashboard_stats',
     forceRefresh: Boolean(forceRefresh)
   });
-  var p2 = callGasApi('listDeliveryOrders', { page: 1, limit: 10, todayOnly: true }, {
+  var p2 = callGasApi('listDeliveryOrders', { page: 1, limit: 50, todayOnly: true }, {
     cacheKey: 'dashboard_recent',
     forceRefresh: Boolean(forceRefresh)
   });
@@ -833,6 +834,14 @@ function fetchDashboardData(forceRefresh, fetchOpts) {
       var rawItems = (res[1] && res[1].items) ? res[1].items : [];
       var recent = rawItems.filter(function (d) {
         if (!d) return false;
+        var st = d.status || '';
+        // Seluruh tugas aktif driver wajib selalu muncul di dashboard
+        if (st === 'Siap Pick Up' || st === 'Dalam Perjalanan' || st === 'Check-In Customer') {
+          return true;
+        }
+        if (st === 'Gagal Kirim' && String(d.sudahDikirimUlang || '').trim() !== 'Ya') {
+          return true;
+        }
         var tglDO = d.tanggalDO ? String(d.tanggalDO).substring(0, 10) : '';
         var tglPickUp = d.waktuPickUp ? String(d.waktuPickUp).substring(0, 10) : '';
         var tglCheckIn = d.waktuCheckIn ? String(d.waktuCheckIn).substring(0, 10) : '';
@@ -872,18 +881,31 @@ function fetchDashboardData(forceRefresh, fetchOpts) {
     });
 }
 
+function setDashboardFilter(key) {
+  if (STATE.dashboardFilter === key) {
+    STATE.dashboardFilter = 'ALL';
+  } else {
+    STATE.dashboardFilter = key;
+  }
+  if (STATE.currentPage === 'dashboard') {
+    renderApp();
+  }
+}
+
 function renderDashboardView() {
   var user = STATE.session.user;
   var isBackOffice = user.divisi === 'Back Office';
   var st = STATE.dashboardStats || { total: 0, hariIni: 0, siapPickUp: 0, dalamPerjalanan: 0, checkIn: 0, selesai: 0, gagalKirim: 0 };
+  var curFilter = STATE.dashboardFilter || 'ALL';
 
   var metricsHtml =
     '<div class="metrics-grid">' +
-      renderMetricCard('DO Hari Ini', st.hariIni, '#f1f5f9', '#0f172a', ICONS.fileText) +
-      renderMetricCard('Siap Pick Up', st.siapPickUp, '#f1f5f9', '#334155', ICONS.truck) +
-      renderMetricCard('Dalam Perjalanan', st.dalamPerjalanan, '#fffbeb', '#b45309', ICONS.truck) +
-      renderMetricCard('Check-In Customer', st.checkIn, '#eef2ff', '#4338ca', ICONS.mapPin) +
-      renderMetricCard('Selesai Hari Ini', st.selesai, '#ecfdf5', '#047857', ICONS.check) +
+      renderMetricCard('DO Hari Ini', st.hariIni, '#f1f5f9', '#0f172a', ICONS.fileText, 'DO Hari Ini', curFilter === 'DO Hari Ini') +
+      renderMetricCard('Siap Pick Up', st.siapPickUp, '#eff6ff', '#1d4ed8', ICONS.truck, 'Siap Pick Up', curFilter === 'Siap Pick Up') +
+      renderMetricCard('Dalam Perjalanan', st.dalamPerjalanan, '#fffbeb', '#b45309', ICONS.truck, 'Dalam Perjalanan', curFilter === 'Dalam Perjalanan') +
+      renderMetricCard('Check-In Customer', st.checkIn, '#eef2ff', '#4338ca', ICONS.mapPin, 'Check-In Customer', curFilter === 'Check-In Customer') +
+      renderMetricCard('Selesai Hari Ini', st.selesai, '#ecfdf5', '#047857', ICONS.check, 'Selesai Hari Ini', curFilter === 'Selesai Hari Ini') +
+      renderMetricCard('Gagal Kirim', st.gagalKirim, '#fff1f2', '#e11d48', ICONS.alert, 'Gagal Kirim', curFilter === 'Gagal Kirim') +
     '</div>';
 
   var failedAlert = st.gagalKirim > 0
@@ -895,15 +917,56 @@ function renderDashboardView() {
       '</div>'
     : '';
 
+  var todayYMD = getTodayYMD();
+  var filteredRecent = STATE.dashboardRecent || [];
+  if (curFilter !== 'ALL') {
+    if (curFilter === 'DO Hari Ini') {
+      filteredRecent = (STATE.dashboardRecent || []).filter(function (d) {
+        return d.tanggalDO && String(d.tanggalDO).substring(0, 10) === todayYMD;
+      });
+    } else if (curFilter === 'Selesai Hari Ini') {
+      filteredRecent = (STATE.dashboardRecent || []).filter(function (d) {
+        return d.status === 'Selesai';
+      });
+    } else {
+      filteredRecent = (STATE.dashboardRecent || []).filter(function (d) {
+        return d.status === curFilter;
+      });
+    }
+  }
+
   var recentRows = '';
-  if (!STATE.dashboardRecent.length) {
-    recentRows = '<tr><td colspan="6" class="empty-state">Belum ada aktivitas Delivery Order hari ini.</td></tr>';
+  if (!filteredRecent.length) {
+    var emptyMsg = curFilter === 'ALL'
+      ? 'Belum ada tugas atau aktivitas Delivery Order hari ini.'
+      : 'Tidak ada tugas Delivery Order dengan status <strong>' + escapeHtml(curFilter) + '</strong>.';
+    recentRows = '<tr><td colspan="6" class="empty-state">' + emptyMsg + '</td></tr>';
   } else {
-    for (var i = 0; i < STATE.dashboardRecent.length; i++) {
-      var d = STATE.dashboardRecent[i];
+    for (var i = 0; i < filteredRecent.length; i++) {
+      var d = filteredRecent[i];
       var mobilText = d.platMobil
         ? (d.platMobil + (d.jenisMobil ? ' · ' + d.jenisMobil : ''))
         : 'Mobil belum tercatat';
+
+      var rowActions = '<button type="button" class="btn btn-secondary btn-sm" onclick="openOrderDetailModal(\'' + escapeHtml(d.idTracking) + '\')">' + ICONS.eye + '<span>Detail</span></button>';
+      if (!isBackOffice) {
+        if (d.status === 'Siap Pick Up') {
+          rowActions = '<button type="button" class="btn btn-primary btn-sm" onclick="openPickUpModal([\'' + escapeHtml(d.idTracking) + '\'])">' + ICONS.camera + '<span>Pick Up</span></button>' +
+                       ' <button type="button" class="btn btn-secondary btn-sm" onclick="openOrderDetailModal(\'' + escapeHtml(d.idTracking) + '\')" title="Detail">' + ICONS.eye + '</button>';
+        } else if (d.status === 'Dalam Perjalanan') {
+          if (d.via === 'Online') {
+            rowActions = '<button type="button" class="btn btn-emerald btn-sm" onclick="openCompleteOnlineModal(\'' + escapeHtml(d.idTracking) + '\')">' + ICONS.check + '<span>Selesai</span></button>' +
+                         ' <button type="button" class="btn btn-secondary btn-sm" onclick="openOrderDetailModal(\'' + escapeHtml(d.idTracking) + '\')" title="Detail">' + ICONS.eye + '</button>';
+          } else {
+            rowActions = '<button type="button" class="btn btn-primary btn-sm" onclick="openCheckInModal(\'' + escapeHtml(d.idTracking) + '\')">' + ICONS.mapPin + '<span>Check-In</span></button>' +
+                         ' <button type="button" class="btn btn-secondary btn-sm" onclick="openOrderDetailModal(\'' + escapeHtml(d.idTracking) + '\')" title="Detail">' + ICONS.eye + '</button>';
+          }
+        } else if (d.status === 'Check-In Customer') {
+          rowActions = '<button type="button" class="btn btn-emerald btn-sm" onclick="openCheckOutModal(\'' + escapeHtml(d.idTracking) + '\')">' + ICONS.check + '<span>Check-Out</span></button>' +
+                       ' <button type="button" class="btn btn-secondary btn-sm" onclick="openOrderDetailModal(\'' + escapeHtml(d.idTracking) + '\')" title="Detail">' + ICONS.eye + '</button>';
+        }
+      }
+
       recentRows +=
         '<tr>' +
           '<td><div class="cell-strong">' + escapeHtml(d.idTracking) + '</div><div class="cell-sub">' + formatDateID(d.tanggalDO) + '</div></td>' +
@@ -911,9 +974,24 @@ function renderDashboardView() {
           '<td><div class="cell-strong">' + escapeHtml(d.namaCustomer) + '</div></td>' +
           '<td><div class="cell-strong">' + escapeHtml(d.namaDriver) + '</div><div class="cell-sub">' + escapeHtml(mobilText) + '</div></td>' +
           '<td>' + getStatusBadgeHtml(d.status) + '</td>' +
-          '<td><button type="button" class="btn btn-secondary btn-sm" onclick="openOrderDetailModal(\'' + escapeHtml(d.idTracking) + '\')">' + ICONS.eye + '<span>Detail</span></button></td>' +
+          '<td>' + rowActions + '</td>' +
         '</tr>';
     }
+  }
+
+  var filterBadgeHtml = '';
+  if (curFilter !== 'ALL') {
+    filterBadgeHtml =
+      '<span class="badge" style="background:#1d4ed8;color:#ffffff;font-size:12px;padding:5px 10px;display:inline-flex;align-items:center;gap:6px">' +
+        'Filter: ' + escapeHtml(curFilter) +
+        '<button type="button" style="background:none;border:none;color:#ffffff;cursor:pointer;font-size:15px;line-height:1;padding:0 2px" onclick="setDashboardFilter(\'ALL\')" title="Hapus Filter">×</button>' +
+      '</span>';
+  }
+
+  var trackingActionBtn = '';
+  if (!isBackOffice && (curFilter === 'Siap Pick Up' || curFilter === 'Dalam Perjalanan' || curFilter === 'Check-In Customer' || curFilter === 'Gagal Kirim')) {
+    trackingActionBtn = '<button type="button" class="btn btn-outline-primary btn-sm" onclick="STATE.tracking.activeTab=\'' + escapeHtml(curFilter) + '\';navigateTo(\'tracking-driver\')">' +
+      ICONS.truck + '<span>Buka ' + escapeHtml(curFilter) + ' di Tracking</span></button>';
   }
 
   var quickCta = isBackOffice
@@ -935,8 +1013,14 @@ function renderDashboardView() {
     failedAlert +
     '<div class="table-card">' +
       '<div style="padding:14px 16px;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-        '<div style="font-weight:700;font-size:14px">Aktivitas Delivery Order Hari Ini</div>' +
-        '<button type="button" class="btn btn-secondary btn-sm" onclick="navigateTo(\'' + (isBackOffice ? 'orders' : 'tracking-driver') + '\')">Lihat Semua</button>' +
+        '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+          '<div style="font-weight:700;font-size:14px">Aktivitas Delivery Order Hari Ini</div>' +
+          filterBadgeHtml +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:8px">' +
+          trackingActionBtn +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="navigateTo(\'' + (isBackOffice ? 'orders' : 'tracking-driver') + '\')">Lihat Semua</button>' +
+        '</div>' +
       '</div>' +
       '<div class="table-wrap">' +
         '<table class="data-table">' +
@@ -948,9 +1032,12 @@ function renderDashboardView() {
   );
 }
 
-function renderMetricCard(label, value, bg, color, iconSvg) {
+function renderMetricCard(label, value, bg, color, iconSvg, filterKey, isActive) {
+  var activeClass = isActive ? ' active-filter' : '';
+  var clickAttr = filterKey ? ' onclick="setDashboardFilter(\'' + escapeHtml(filterKey) + '\')"' : '';
+  var styleAttr = filterKey ? ' style="cursor:pointer"' : '';
   return (
-    '<div class="metric-card">' +
+    '<div class="metric-card' + activeClass + (filterKey ? ' clickable' : '') + '"' + clickAttr + styleAttr + ' title="' + (filterKey ? 'Klik untuk memfilter daftar tugas ' + escapeHtml(filterKey) : '') + '">' +
       '<div class="metric-top">' +
         '<span class="metric-label">' + escapeHtml(label) + '</span>' +
         '<span class="metric-icon" style="background:' + bg + ';color:' + color + '">' + iconSvg + '</span>' +
