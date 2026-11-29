@@ -1,4 +1,4 @@
-name: Build Android APK (Tracking DO - PIF)
+name: Build Android APK (Delivery PIF)
 
 on:
   workflow_dispatch:
@@ -91,12 +91,12 @@ jobs:
       - name: Siapkan File APK untuk Diunduh
         run: |
           mkdir -p dist-apk
-          cp android-apk/app/build/outputs/apk/debug/app-debug.apk dist-apk/TrackingDO-PIF-v1.1.0-GPS.apk
+          cp android-apk/app/build/outputs/apk/debug/app-debug.apk dist-apk/DeliveryPIF-v1.2.0-GPS.apk
 
       - name: Upload Artifact APK
         uses: actions/upload-artifact@v4
         with:
-          name: TrackingDO-PIF-APK
-          path: dist-apk/TrackingDO-PIF-v1.1.0-GPS.apk
+          name: DeliveryPIF-APK
+          path: dist-apk/DeliveryPIF-v1.2.0-GPS.apk
           retention-days: 30
 
