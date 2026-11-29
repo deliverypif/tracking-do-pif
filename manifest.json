@@ -1,7 +1,7 @@
 {
-  "name": "Tracking Delivery Order - PIF",
-  "short_name": "DO - PIF",
-  "description": "Aplikasi Tracking Delivery Order - PIF untuk Back Office & Driver beserta bukti foto, GPS wajib, dan laporan PDF/Excel.",
+  "name": "Delivery PIF",
+  "short_name": "Delivery PIF",
+  "description": "Aplikasi Delivery PIF untuk Back Office & Driver beserta bukti foto, GPS wajib, dan laporan PDF/Excel.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
