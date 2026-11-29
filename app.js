@@ -821,7 +821,7 @@ function fetchDashboardData(forceRefresh, fetchOpts) {
     cacheKey: 'dashboard_stats',
     forceRefresh: Boolean(forceRefresh)
   });
-  var p2 = callGasApi('listDeliveryOrders', { page: 1, limit: 6 }, {
+  var p2 = callGasApi('listDeliveryOrders', { page: 1, limit: 10, todayOnly: true }, {
     cacheKey: 'dashboard_recent',
     forceRefresh: Boolean(forceRefresh)
   });
@@ -829,7 +829,25 @@ function fetchDashboardData(forceRefresh, fetchOpts) {
   Promise.all([p1, p2])
     .then(function (res) {
       var stats = res[0];
-      var recent = (res[1] && res[1].items) ? res[1].items : [];
+      var todayYMD = getTodayYMD();
+      var rawItems = (res[1] && res[1].items) ? res[1].items : [];
+      var recent = rawItems.filter(function (d) {
+        if (!d) return false;
+        var tglDO = d.tanggalDO ? String(d.tanggalDO).substring(0, 10) : '';
+        var tglPickUp = d.waktuPickUp ? String(d.waktuPickUp).substring(0, 10) : '';
+        var tglCheckIn = d.waktuCheckIn ? String(d.waktuCheckIn).substring(0, 10) : '';
+        var tglCheckOut = d.waktuCheckOut ? String(d.waktuCheckOut).substring(0, 10) : '';
+        var tglGagal = d.waktuGagalKirim ? String(d.waktuGagalKirim).substring(0, 10) : '';
+        var tglUpdated = d.updatedAt ? String(d.updatedAt).substring(0, 10) : '';
+        return (
+          tglDO === todayYMD ||
+          tglPickUp === todayYMD ||
+          tglCheckIn === todayYMD ||
+          tglCheckOut === todayYMD ||
+          tglGagal === todayYMD ||
+          tglUpdated === todayYMD
+        );
+      });
       var snap = JSON.stringify({ stats: stats, recent: recent });
       var changed = STATE.lastSnapshots.dashboard !== snap;
 
@@ -861,12 +879,11 @@ function renderDashboardView() {
 
   var metricsHtml =
     '<div class="metrics-grid">' +
-      renderMetricCard('Total Delivery Order', st.total, '#eff6ff', '#1d4ed8', ICONS.box) +
       renderMetricCard('DO Hari Ini', st.hariIni, '#f1f5f9', '#0f172a', ICONS.fileText) +
       renderMetricCard('Siap Pick Up', st.siapPickUp, '#f1f5f9', '#334155', ICONS.truck) +
       renderMetricCard('Dalam Perjalanan', st.dalamPerjalanan, '#fffbeb', '#b45309', ICONS.truck) +
       renderMetricCard('Check-In Customer', st.checkIn, '#eef2ff', '#4338ca', ICONS.mapPin) +
-      renderMetricCard('Selesai Terkirim', st.selesai, '#ecfdf5', '#047857', ICONS.check) +
+      renderMetricCard('Selesai Hari Ini', st.selesai, '#ecfdf5', '#047857', ICONS.check) +
     '</div>';
 
   var failedAlert = st.gagalKirim > 0
@@ -880,7 +897,7 @@ function renderDashboardView() {
 
   var recentRows = '';
   if (!STATE.dashboardRecent.length) {
-    recentRows = '<tr><td colspan="6" class="empty-state">Belum ada Delivery Order tercatat.</td></tr>';
+    recentRows = '<tr><td colspan="6" class="empty-state">Belum ada aktivitas Delivery Order hari ini.</td></tr>';
   } else {
     for (var i = 0; i < STATE.dashboardRecent.length; i++) {
       var d = STATE.dashboardRecent[i];
@@ -918,7 +935,7 @@ function renderDashboardView() {
     failedAlert +
     '<div class="table-card">' +
       '<div style="padding:14px 16px;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-        '<div style="font-weight:700;font-size:14px">Aktivitas Delivery Order Terbaru</div>' +
+        '<div style="font-weight:700;font-size:14px">Aktivitas Delivery Order Hari Ini</div>' +
         '<button type="button" class="btn btn-secondary btn-sm" onclick="navigateTo(\'' + (isBackOffice ? 'orders' : 'tracking-driver') + '\')">Lihat Semua</button>' +
       '</div>' +
       '<div class="table-wrap">' +
