@@ -2067,7 +2067,28 @@ function fetchDriverTrackingData(forceRefresh, fetchOpts) {
     cacheKey: cacheKey,
     forceRefresh: Boolean(forceRefresh)
   }).then(function (data) {
-    var newItems = data.items || [];
+    var rawItems = data.items || [];
+    var curUser = (STATE.session && STATE.session.user) || {};
+    var userDiv = curUser.divisi;
+    var userId = curUser.idKaryawan;
+    var isDriverRole = (userDiv === 'Driver PIF' || userDiv === 'Driver' || userDiv === 'Kurir PIF' || userDiv === 'Kurir');
+    var isAdminDeliveryRole = (userDiv === 'Admin Delivery');
+
+    var newItems = rawItems.filter(function (it) {
+      if (isAdminDeliveryRole) {
+        if (it.via === 'Driver PIF' || it.via === 'Driver' || it.via === 'Kurir PIF') {
+          return false;
+        }
+        var isMine = (it.idDriver === userId);
+        var isExtOrOnline = (it.via === 'Kurir' || it.via === 'Online');
+        return isMine || isExtOrOnline;
+      }
+      if (isDriverRole) {
+        return it.idDriver === userId;
+      }
+      return true;
+    });
+
     var snap = JSON.stringify({ query: payload, data: data });
     var changed = STATE.lastSnapshots.tracking !== snap;
 
@@ -2141,7 +2162,22 @@ function renderDriverTrackingView() {
     tabsHtml += '<button type="button" class="tab-btn ' + (STATE.tracking.activeTab === tab ? 'active' : '') + '" onclick="switchTrackingTab(\'' + tab + '\')">' + escapeHtml(tab) + '</button>';
   }
 
-  var items = STATE.tracking.items;
+  var curUser = (STATE.session && STATE.session.user) || {};
+  var userDiv = curUser.divisi;
+  var userId = curUser.idKaryawan;
+  var isDriverRole = (userDiv === 'Driver PIF' || userDiv === 'Driver' || userDiv === 'Kurir PIF' || userDiv === 'Kurir');
+  var isAdminDeliveryRole = (userDiv === 'Admin Delivery');
+
+  var items = (STATE.tracking.items || []).filter(function (it) {
+    if (isAdminDeliveryRole) {
+      if (it.via === 'Driver PIF' || it.via === 'Driver' || it.via === 'Kurir PIF') return false;
+      return it.idDriver === userId || it.via === 'Kurir' || it.via === 'Online';
+    }
+    if (isDriverRole) {
+      return it.idDriver === userId;
+    }
+    return true;
+  });
   var activeTab = STATE.tracking.activeTab;
   var canSelect = activeTab === 'Siap Pick Up' || activeTab === 'Dalam Perjalanan' || activeTab === 'Check-In Customer';
 
