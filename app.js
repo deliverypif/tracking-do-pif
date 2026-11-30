@@ -7207,20 +7207,23 @@ function renderLaporanBiayaKMArmadaTab_() {
       // Selisih KM
       var selisihKmHtml = '<div style="font-weight:800;font-size:13px;white-space:nowrap">' + formatNumberID(it.totalKm) + ' KM</div>';
 
-      // BBM
-      var bbmHtml = renderBiayaCellWithGps_(it.bbmItems, it.totalBiayaBbm, '', it.totalLiterBbm ? '(' + (it.totalLiterBbm || 0) + 'L)' : '');
+      // BBM (Titik koordinat GPS tidak ditampilkan di menu ini sesuai permintaan pengguna)
+      var bbmHtml = (it.totalBiayaBbm > 0)
+        ? ('<div style="white-space:nowrap;font-weight:700">Rp ' + formatNumberID(it.totalBiayaBbm) + '</div>' +
+           (it.totalLiterBbm ? ('<div style="font-size:11.5px;color:#64748b;white-space:nowrap">(' + (it.totalLiterBbm || 0) + 'L)</div>') : ''))
+        : '<span style="color:#64748b;white-space:nowrap">Rp 0 (0L)</span>';
 
       // Parkir, eToll, Kuli, Lain
-      var parkirItems = (it.biayaItems || []).filter(function (b) { return b.kategori === 'Parkir'; });
+      var parkirItems = (it.biayaItems || []).filter(function (b) { return normalizeCategory_(b.kategori) === 'Parkir'; });
       var parkirHtml = renderBiayaCellWithGps_(parkirItems, it.totalBiayaParkir, '#6b21a8');
 
-      var etollItems = (it.biayaItems || []).filter(function (b) { return b.kategori === 'eToll'; });
+      var etollItems = (it.biayaItems || []).filter(function (b) { return normalizeCategory_(b.kategori) === 'eToll'; });
       var etollHtml = renderBiayaCellWithGps_(etollItems, it.totalBiayaEtoll, '#0369a1');
 
-      var kuliItems = (it.biayaItems || []).filter(function (b) { return b.kategori === 'Kuli'; });
+      var kuliItems = (it.biayaItems || []).filter(function (b) { return normalizeCategory_(b.kategori) === 'Kuli'; });
       var kuliHtml = renderBiayaCellWithGps_(kuliItems, it.totalBiayaKuli, '#15803d');
 
-      var lainItems = (it.biayaItems || []).filter(function (b) { return b.kategori === 'Lain-lain'; });
+      var lainItems = (it.biayaItems || []).filter(function (b) { return normalizeCategory_(b.kategori) === 'Lain-lain'; });
       var lainHtml = renderBiayaCellWithGps_(lainItems, it.totalBiayaLain, '#334155');
 
       // Total Biaya
@@ -7234,8 +7237,9 @@ function renderLaporanBiayaKMArmadaTab_() {
           if (bb.fotoBbm) effectivePhotos.push({ kategori: 'BBM', label: 'Struk BBM (' + (bb.jenisBbm || 'BBM') + ')', url: bb.fotoBbm, waktu: bb.waktuBbm, gpsLat: bb.gpsLat, gpsLng: bb.gpsLng, nominal: bb.biayaBbm, keterangan: (bb.literBbm ? bb.literBbm + 'L · ' : '') + (bb.jenisBbm || '') });
         });
         (it.biayaItems || []).forEach(function (by) {
+          var normKat = normalizeCategory_(by.kategori);
           (by.fotoUrls || []).forEach(function (u, uIdx) {
-            effectivePhotos.push({ kategori: by.kategori || 'Biaya', label: 'Bukti ' + by.kategori + (by.fotoUrls.length > 1 ? ' #' + (uIdx + 1) : ''), url: u, waktu: by.waktu, gpsLat: by.gpsLat, gpsLng: by.gpsLng, nominal: by.nominal, keterangan: by.keterangan });
+            effectivePhotos.push({ kategori: normKat, label: 'Bukti ' + normKat + (by.fotoUrls.length > 1 ? ' #' + (uIdx + 1) : ''), url: u, waktu: by.waktu, gpsLat: by.gpsLat, gpsLng: by.gpsLng, nominal: by.nominal, keterangan: by.keterangan });
           });
         });
         if (it.fotoKmAkhir) effectivePhotos.push({ kategori: 'KM Akhir', label: 'Foto Odometer KM Akhir (' + it.kmAkhir + ' KM)', url: it.fotoKmAkhir, waktu: it.waktuCheckIn, gpsLat: it.gpsCheckInLat, gpsLng: it.gpsCheckInLng, nominal: 0, keterangan: it.catatanCheckIn });
@@ -7765,8 +7769,20 @@ function detectPhotoCategory_(label) {
   return 'Bukti';
 }
 
+function normalizeCategory_(kat) {
+  var k = String(kat || '').trim().toUpperCase().replace(/[-_\s]/g, '');
+  if (k === 'KMAWAL' || k.indexOf('ODOMETERAWAL') !== -1) return 'KM Awal';
+  if (k === 'KMAKHIR' || k.indexOf('ODOMETERAKHIR') !== -1) return 'KM Akhir';
+  if (k === 'BBM' || k.indexOf('SPBU') !== -1) return 'BBM';
+  if (k === 'PARKIR') return 'Parkir';
+  if (k === 'ETOLL' || k.indexOf('TOLL') !== -1 || k.indexOf('TOL') !== -1) return 'eToll';
+  if (k === 'KULI') return 'Kuli';
+  if (k === 'LAINLAIN' || k === 'LAIN') return 'Lain-lain';
+  return kat || 'Bukti';
+}
+
 function getPhotoCategoryBadgeHtml_(kategori) {
-  var k = String(kategori || 'Bukti').trim();
+  var k = normalizeCategory_(kategori);
   if (k === 'KM Awal' || k === 'KM Akhir') {
     return '<span class="badge" style="background:#e2e8f0;color:#0f172a;font-weight:700">' + escapeHtml(k) + '</span>';
   }
@@ -7795,10 +7811,12 @@ function openPhotoLightbox(photos, title, initialIndex) {
   if (Array.isArray(photos)) {
     photoList = photos.map(function (p) {
       if (typeof p === 'object' && p.url) {
+        var rawKat = p.kategori || detectPhotoCategory_(p.label);
+        var cleanKat = normalizeCategory_(rawKat);
         return {
           url: p.url,
           label: p.label || '',
-          kategori: p.kategori || detectPhotoCategory_(p.label),
+          kategori: cleanKat,
           nominal: Number(p.nominal) || 0,
           keterangan: p.keterangan || '',
           waktu: p.waktu || '',
@@ -7883,27 +7901,29 @@ function renderLightboxModal_() {
   if (!modalRoot) return;
 
   if (lb.mode === 'grid') {
-    // Collect unique categories
+    // Collect unique categories with normalization
     var categoryCounts = { ALL: lb.photos.length };
     for (var p = 0; p < lb.photos.length; p++) {
-      var cat = lb.photos[p].kategori || 'Bukti';
+      var cat = normalizeCategory_(lb.photos[p].kategori || 'Bukti');
+      lb.photos[p].kategori = cat;
       categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
     }
 
     var filterPills = '<button type="button" class="pg-filter-pill ' + (lb.activeCategory === 'ALL' ? 'active' : '') + '" onclick="setLightboxFilter(\'ALL\')">Semua (' + lb.photos.length + ')</button>';
-    var catOrder = ['KM Awal', 'BBM', 'Parkir', 'eToll', 'Kuli', 'Lain-lain', 'KM Akhir'];
+    var catOrder = ['KM Awal', 'BBM', 'eToll', 'Parkir', 'Kuli', 'Lain-lain', 'KM Akhir'];
     catOrder.forEach(function (cKey) {
-      if (categoryCounts[cKey]) {
-        filterPills += '<button type="button" class="pg-filter-pill ' + (lb.activeCategory === cKey ? 'active' : '') + '" onclick="setLightboxFilter(\'' + escapeHtml(cKey) + '\')">' + escapeHtml(cKey) + ' (' + categoryCounts[cKey] + ')</button>';
-      }
+      var count = categoryCounts[cKey] || 0;
+      filterPills += '<button type="button" class="pg-filter-pill ' + (lb.activeCategory === cKey ? 'active' : '') + '" onclick="setLightboxFilter(\'' + escapeHtml(cKey) + '\')">' + escapeHtml(cKey) + ' (' + count + ')</button>';
     });
 
     var cardsHtml = '';
+    var matchCount = 0;
     for (var i = 0; i < lb.photos.length; i++) {
       var item = lb.photos[i];
       if (lb.activeCategory !== 'ALL' && item.kategori !== lb.activeCategory) {
         continue;
       }
+      matchCount++;
       var gpsLink = (item.gpsLat && item.gpsLng)
         ? ('<div class="pg-card-gps"><a href="' + escapeHtml(buildGoogleMapsUrl(item.gpsLat, item.gpsLng)) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">📍 GPS: ' + item.gpsLat.toFixed(5) + ', ' + item.gpsLng.toFixed(5) + '</a></div>')
         : '';
@@ -7925,9 +7945,15 @@ function renderLightboxModal_() {
         '</div>';
     }
 
-    modalRoot.innerHTML =
-      '<div class="modal-backdrop" onclick="closeLightbox()">' +
-        '<div class="modal-panel pg-modal-panel" onclick="event.stopPropagation()">' +
+    if (!matchCount) {
+      cardsHtml =
+        '<div style="grid-column:1/-1;padding:40px 20px;text-align:center;color:#64748b;background:#ffffff;border-radius:10px;border:1px dashed var(--border-color)">' +
+          '<div style="font-size:26px;margin-bottom:8px">📷</div>' +
+          '<div style="font-weight:700;font-size:14px;color:#0f172a">Belum ada foto bukti untuk kategori ' + escapeHtml(lb.activeCategory) + '</div>' +
+          '<div style="font-size:12px;color:#64748b;margin-top:4px">Kategori ini belum tercatat pada perjalanan ini atau armada masih dalam perjalanan.</div>' +
+          '<button type="button" class="btn btn-secondary btn-sm" style="margin-top:14px" onclick="setLightboxFilter(\'ALL\')">Lihat Semua Foto (' + lb.photos.length + ')</button>' +
+        '</div>';
+    }
           '<div class="modal-header pg-modal-header">' +
             '<div>' +
               '<h3 class="modal-title" style="display:flex;align-items:center;gap:8px">' +
