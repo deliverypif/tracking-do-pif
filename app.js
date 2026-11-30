@@ -7150,39 +7150,11 @@ function renderLaporanBiayaKMArmadaTab_() {
   if (!items.length) {
     rowsHtml = '<tr><td colspan="13" class="text-center" style="padding:28px;color:#64748b">Belum ada aktivitas armada pada rentang tanggal dan filter ini.</td></tr>';
   } else {
-    function renderBiayaCellWithGps_(itemsList, totalNominal, color, extraSub) {
+    function renderBiayaCellNominalOnly_(totalNominal, color) {
       if (!totalNominal || totalNominal <= 0) {
         return '<span style="color:#94a3b8;white-space:nowrap">Rp 0</span>';
       }
-      var gpsHtml = '';
-      var ketList = [];
-      if (itemsList && itemsList.length) {
-        for (var bIdx = 0; bIdx < itemsList.length; bIdx++) {
-          var bItem = itemsList[bIdx];
-          if (bItem.gpsLat && bItem.gpsLng) {
-            var mapUrl = buildGoogleMapsUrl(bItem.gpsLat, bItem.gpsLng);
-            gpsHtml +=
-              '<div style="font-size:11px;margin-top:2px;white-space:nowrap">' +
-                '<a href="' + escapeHtml(mapUrl) + '" target="_blank" rel="noopener" style="color:#2563eb;text-decoration:none" title="Buka Koordinat GPS di Google Maps">' +
-                  '📍 GPS: ' + bItem.gpsLat.toFixed(5) + '...' +
-                '</a>' +
-              '</div>';
-          }
-          if (bItem.keterangan && bItem.keterangan.trim()) {
-            ketList.push(escapeHtml(bItem.keterangan.trim()));
-          }
-        }
-      }
-      var ketHtml = ketList.length
-        ? ('<div style="font-size:10.5px;color:#64748b;line-height:1.2;margin-top:2px;max-width:130px;white-space:normal">' + ketList.join(', ') + '</div>')
-        : '';
-
-      return (
-        '<div style="white-space:nowrap;font-weight:700' + (color ? ';color:' + color : '') + '">Rp ' + formatNumberID(totalNominal) + '</div>' +
-        (extraSub ? ('<div style="font-size:11.5px;color:#64748b;white-space:nowrap">' + extraSub + '</div>') : '') +
-        gpsHtml +
-        ketHtml
-      );
+      return '<div style="white-space:nowrap;font-weight:700' + (color ? ';color:' + color : '') + '">Rp ' + formatNumberID(totalNominal) + '</div>';
     }
 
     for (var i = 0; i < items.length; i++) {
@@ -7213,18 +7185,11 @@ function renderLaporanBiayaKMArmadaTab_() {
            (it.totalLiterBbm ? ('<div style="font-size:11.5px;color:#64748b;white-space:nowrap">(' + (it.totalLiterBbm || 0) + 'L)</div>') : ''))
         : '<span style="color:#64748b;white-space:nowrap">Rp 0 (0L)</span>';
 
-      // Parkir, eToll, Kuli, Lain
-      var parkirItems = (it.biayaItems || []).filter(function (b) { return normalizeCategory_(b.kategori) === 'Parkir'; });
-      var parkirHtml = renderBiayaCellWithGps_(parkirItems, it.totalBiayaParkir, '#6b21a8');
-
-      var etollItems = (it.biayaItems || []).filter(function (b) { return normalizeCategory_(b.kategori) === 'eToll'; });
-      var etollHtml = renderBiayaCellWithGps_(etollItems, it.totalBiayaEtoll, '#0369a1');
-
-      var kuliItems = (it.biayaItems || []).filter(function (b) { return normalizeCategory_(b.kategori) === 'Kuli'; });
-      var kuliHtml = renderBiayaCellWithGps_(kuliItems, it.totalBiayaKuli, '#15803d');
-
-      var lainItems = (it.biayaItems || []).filter(function (b) { return normalizeCategory_(b.kategori) === 'Lain-lain'; });
-      var lainHtml = renderBiayaCellWithGps_(lainItems, it.totalBiayaLain, '#334155');
+      // Parkir, eToll, Kuli, Lain-lain (Hanya nominal bersih di tabel, koordinat GPS & keterangan muncul saat tekan foto)
+      var parkirHtml = renderBiayaCellNominalOnly_(it.totalBiayaParkir, '#6b21a8');
+      var etollHtml = renderBiayaCellNominalOnly_(it.totalBiayaEtoll, '#0369a1');
+      var kuliHtml = renderBiayaCellNominalOnly_(it.totalBiayaKuli, '#15803d');
+      var lainHtml = renderBiayaCellNominalOnly_(it.totalBiayaLain, '#334155');
 
       // Total Biaya
       var totalBiayaHtml = '<div style="font-weight:800;font-size:13.5px;color:#0f172a;white-space:nowrap">Rp ' + formatNumberID(it.totalBiayaSemua) + '</div>';
@@ -7245,12 +7210,18 @@ function renderLaporanBiayaKMArmadaTab_() {
         if (it.fotoKmAkhir) effectivePhotos.push({ kategori: 'KM Akhir', label: 'Foto Odometer KM Akhir (' + it.kmAkhir + ' KM)', url: it.fotoKmAkhir, waktu: it.waktuCheckIn, gpsLat: it.gpsCheckInLat, gpsLng: it.gpsCheckInLng, nominal: 0, keterangan: it.catatanCheckIn });
       }
 
+      // Simpan foto perjalanan ke registry memori agar bebas dari error sintaks inline onclick
+      STATE.aktivitasArmada = STATE.aktivitasArmada || {};
+      STATE.aktivitasArmada.tripPhotosMap = STATE.aktivitasArmada.tripPhotosMap || {};
+      STATE.aktivitasArmada.tripPhotosMap[it.idAktivitas] = {
+        title: 'Foto Aktivitas ' + (it.platMobil || '') + (it.namaDriver ? ' - ' + it.namaDriver : ''),
+        photos: effectivePhotos
+      };
+
       // Foto Lightbox Button
       var photoCount = effectivePhotos.length;
-      var rawPhotosJson = JSON.stringify(effectivePhotos).replace(/"/g, '&quot;');
-      var modalTitleStr = 'Foto Aktivitas ' + escapeHtml(it.platMobil) + (it.namaDriver ? ' - ' + escapeHtml(it.namaDriver) : '');
       var fotoBtnHtml = (photoCount > 0)
-        ? ('<button type="button" class="btn btn-secondary btn-sm" onclick="openPhotoLightbox(' + rawPhotosJson + ', \'' + modalTitleStr + '\')" style="white-space:nowrap">' +
+        ? ('<button type="button" class="btn btn-secondary btn-sm" onclick="openTripPhotosModal(\'' + escapeHtml(it.idAktivitas) + '\')" style="white-space:nowrap">' +
             ICONS.eye + '<span style="margin-left:4px">Lihat Foto (' + photoCount + ')</span>' +
            '</button>')
         : '<span style="color:#94a3b8;font-size:11.5px;white-space:nowrap">Tidak ada foto</span>';
@@ -7804,6 +7775,15 @@ function getPhotoCategoryBadgeHtml_(kategori) {
   return '<span class="badge badge-info">' + escapeHtml(k) + '</span>';
 }
 
+function openTripPhotosModal(idAktivitas) {
+  var trip = STATE.aktivitasArmada && STATE.aktivitasArmada.tripPhotosMap && STATE.aktivitasArmada.tripPhotosMap[idAktivitas];
+  if (trip && trip.photos && trip.photos.length) {
+    openPhotoLightbox(trip.photos, trip.title);
+  } else {
+    showToast('Foto aktivitas tidak ditemukan atau belum tersedia.', 'warning');
+  }
+}
+
 function openPhotoLightbox(photos, title, initialIndex) {
   if (!photos) return;
   var photoList = [];
@@ -7954,6 +7934,10 @@ function renderLightboxModal_() {
           '<button type="button" class="btn btn-secondary btn-sm" style="margin-top:14px" onclick="setLightboxFilter(\'ALL\')">Lihat Semua Foto (' + lb.photos.length + ')</button>' +
         '</div>';
     }
+
+    modalRoot.innerHTML =
+      '<div class="modal-backdrop" onclick="closeLightbox()">' +
+        '<div class="modal-panel pg-modal-panel" onclick="event.stopPropagation()">' +
           '<div class="modal-header pg-modal-header">' +
             '<div>' +
               '<h3 class="modal-title" style="display:flex;align-items:center;gap:8px">' +
