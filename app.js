@@ -2079,9 +2079,7 @@ function fetchDriverTrackingData(forceRefresh, fetchOpts) {
         if (it.via === 'Driver PIF' || it.via === 'Driver' || it.via === 'Kurir PIF') {
           return false;
         }
-        var isMine = (it.idDriver === userId);
-        var isExtOrOnline = (it.via === 'Kurir' || it.via === 'Online');
-        return isMine || isExtOrOnline;
+        return true;
       }
       if (isDriverRole) {
         return it.idDriver === userId;
@@ -2171,7 +2169,7 @@ function renderDriverTrackingView() {
   var items = (STATE.tracking.items || []).filter(function (it) {
     if (isAdminDeliveryRole) {
       if (it.via === 'Driver PIF' || it.via === 'Driver' || it.via === 'Kurir PIF') return false;
-      return it.idDriver === userId || it.via === 'Kurir' || it.via === 'Online';
+      return true;
     }
     if (isDriverRole) {
       return it.idDriver === userId;
