@@ -7089,10 +7089,10 @@ function renderAktivitasArmadaView() {
   var tabPillsHtml =
     '<div class="tab-pills-wrap">' +
       '<button type="button" class="tab-pill-btn ' + (curTab === 'laporan' ? 'active' : '') + '" onclick="switchAktivitasArmadaTab(\'laporan\')">' +
-        '<span>Laporan Biaya & KM Armada (' + lapCount + ')</span>' +
+        '<span>Laporan Biaya & KM Armada</span>' +
       '</button>' +
       '<button type="button" class="tab-pill-btn ' + (curTab === 'rekap-bulanan' ? 'active' : '') + '" onclick="switchAktivitasArmadaTab(\'rekap-bulanan\')">' +
-        '<span>Rekap Bulanan per Plat (' + rbCount + ')</span>' +
+        '<span>Rekap Bulanan per Plat</span>' +
       '</button>' +
     '</div>';
 
@@ -7534,43 +7534,262 @@ function exportAktivitasArmadaData(exportType) {
   }
 }
 
+function getEffectivePhotosForTrip_(it) {
+  var effectivePhotos = (it.photos && it.photos.length) ? it.photos.slice() : [];
+  if (!effectivePhotos.length) {
+    if (it.fotoKmAwal) {
+      effectivePhotos.push({
+        kategori: 'KM Awal',
+        label: 'Foto Odometer KM Awal (' + it.kmAwal + ' KM)',
+        url: it.fotoKmAwal,
+        waktu: it.waktuBerangkat,
+        gpsLat: it.gpsBerangkatLat,
+        gpsLng: it.gpsBerangkatLng,
+        nominal: 0,
+        keterangan: it.catatanBerangkat || 'Odometer sebelum berangkat'
+      });
+    }
+    (it.bbmItems || []).forEach(function (bb) {
+      if (bb.fotoBbm) {
+        effectivePhotos.push({
+          kategori: 'BBM',
+          label: 'Struk BBM (' + (bb.jenisBbm || 'BBM') + ')',
+          url: bb.fotoBbm,
+          waktu: bb.waktuBbm,
+          gpsLat: bb.gpsLat,
+          gpsLng: bb.gpsLng,
+          nominal: bb.biayaBbm || 0,
+          keterangan: (bb.literBbm ? bb.literBbm + ' Liter · ' : '') + (bb.jenisBbm || '')
+        });
+      }
+    });
+    (it.biayaItems || []).forEach(function (by) {
+      var normKat = normalizeCategory_(by.kategori);
+      (by.fotoUrls || []).forEach(function (u, uIdx) {
+        effectivePhotos.push({
+          kategori: normKat,
+          label: 'Bukti ' + normKat + (by.fotoUrls.length > 1 ? ' #' + (uIdx + 1) : ''),
+          url: u,
+          waktu: by.waktu,
+          gpsLat: by.gpsLat,
+          gpsLng: by.gpsLng,
+          nominal: by.nominal || 0,
+          keterangan: by.keterangan || ''
+        });
+      });
+    });
+    if (it.fotoKmAkhir) {
+      effectivePhotos.push({
+        kategori: 'KM Akhir',
+        label: 'Foto Odometer KM Akhir (' + it.kmAkhir + ' KM)',
+        url: it.fotoKmAkhir,
+        waktu: it.waktuCheckIn,
+        gpsLat: it.gpsCheckInLat,
+        gpsLng: it.gpsCheckInLng,
+        nominal: 0,
+        keterangan: it.catatanCheckIn || 'Odometer setelah tiba'
+      });
+    }
+  }
+  return effectivePhotos;
+}
+
 function exportLaporanLengkapToExcel_(items, summary, filter) {
   if (typeof XLSX === 'undefined') {
     showToast('Library Excel belum siap.', 'error');
     return;
   }
 
-  var data = [
-    ['TANGGAL', 'PETUGAS', 'PLAT KENDARAAN', 'JENIS', 'STATUS', 'KM AWAL', 'KM AKHIR', 'SELISIH KM', 'TOTAL BBM (RP)', 'LITER BBM', 'PARKIR (RP)', 'ETOLL (RP)', 'KULI (RP)', 'LAIN-LAIN (RP)', 'TOTAL BIAYA (RP)', 'CATATAN']
+  function fmtGps(lat, lng) {
+    if (lat !== undefined && lat !== null && lat !== '' && lng !== undefined && lng !== null && lng !== '') {
+      return Number(lat).toFixed(6) + ', ' + Number(lng).toFixed(6);
+    }
+    return '';
+  }
+
+  var sheet1Data = [
+    [
+      'NO',
+      'ID AKTIVITAS',
+      'TANGGAL',
+      'PETUGAS',
+      'PLAT KENDARAAN',
+      'JENIS MOBIL',
+      'STATUS',
+      'KM AWAL',
+      'WAKTU KM AWAL',
+      'GPS KM AWAL',
+      'LINK MAPS KM AWAL',
+      'FOTO KM AWAL',
+      'CATATAN KM AWAL',
+      'KM AKHIR',
+      'WAKTU KM AKHIR',
+      'GPS KM AKHIR',
+      'LINK MAPS KM AKHIR',
+      'FOTO KM AKHIR',
+      'CATATAN KM AKHIR',
+      'SELISIH KM',
+      'BBM (RP)',
+      'LITER BBM',
+      'GPS BBM SPBU',
+      'FOTO STRUK BBM',
+      'PARKIR (RP)',
+      'KETERANGAN PARKIR',
+      'GPS PARKIR',
+      'FOTO PARKIR',
+      'ETOLL (RP)',
+      'KETERANGAN ETOLL',
+      'GPS ETOLL',
+      'FOTO ETOLL',
+      'KULI (RP)',
+      'KETERANGAN KULI',
+      'GPS KULI',
+      'FOTO KULI',
+      'LAIN-LAIN (RP)',
+      'KETERANGAN LAIN-LAIN',
+      'GPS LAIN-LAIN',
+      'FOTO LAIN-LAIN',
+      'TOTAL BIAYA (RP)',
+      'TOTAL FOTO BUKTI'
+    ]
   ];
+
+  var sheet2Data = [
+    [
+      'NO',
+      'ID AKTIVITAS',
+      'TANGGAL',
+      'PETUGAS',
+      'PLAT KENDARAAN',
+      'KATEGORI',
+      'LABEL BUKTI',
+      'NOMINAL (RP)',
+      'KETERANGAN / CATATAN',
+      'WAKTU TRANSAKSI',
+      'KOORDINAT GPS',
+      'LINK GOOGLE MAPS',
+      'LINK URL FOTO BUKTI'
+    ]
+  ];
+
+  var allPhotosGlobalIndex = 1;
 
   for (var i = 0; i < items.length; i++) {
     var it = items[i];
-    data.push([
-      it.tanggal,
-      it.namaDriver,
-      it.platMobil,
-      it.jenisMobil,
-      it.status,
-      it.kmAwal,
+    var effPhotos = getEffectivePhotosForTrip_(it);
+
+    var bbmGpsArr = [];
+    var bbmFotoArr = [];
+    (it.bbmItems || []).forEach(function (bb) {
+      if (bb.gpsLat && bb.gpsLng) bbmGpsArr.push(fmtGps(bb.gpsLat, bb.gpsLng));
+      if (bb.fotoBbm) bbmFotoArr.push(bb.fotoBbm);
+    });
+
+    function collectBiayaData(katName) {
+      var kets = [];
+      var gpss = [];
+      var fotos = [];
+      (it.biayaItems || []).forEach(function (b) {
+        if (normalizeCategory_(b.kategori) === katName) {
+          if (b.keterangan && b.keterangan.trim()) kets.push(b.keterangan.trim());
+          if (b.gpsLat && b.gpsLng) gpss.push(fmtGps(b.gpsLat, b.gpsLng));
+          (b.fotoUrls || []).forEach(function (u) {
+            if (u) fotos.push(u);
+          });
+        }
+      });
+      return {
+        ket: kets.join(', '),
+        gps: gpss.join('; '),
+        foto: fotos.join('\n')
+      };
+    }
+
+    var parkirData = collectBiayaData('Parkir');
+    var etollData = collectBiayaData('eToll');
+    var kuliData = collectBiayaData('Kuli');
+    var lainData = collectBiayaData('Lain-lain');
+
+    var kmAwalGps = fmtGps(it.gpsBerangkatLat, it.gpsBerangkatLng);
+    var kmAwalMaps = (it.gpsBerangkatLat && it.gpsBerangkatLng) ? buildGoogleMapsUrl(it.gpsBerangkatLat, it.gpsBerangkatLng) : '';
+
+    var kmAkhirGps = fmtGps(it.gpsCheckInLat, it.gpsCheckInLng);
+    var kmAkhirMaps = (it.gpsCheckInLat && it.gpsCheckInLng) ? buildGoogleMapsUrl(it.gpsCheckInLat, it.gpsCheckInLng) : '';
+
+    sheet1Data.push([
+      i + 1,
+      it.idAktivitas || '',
+      it.tanggal || '',
+      it.namaDriver || '',
+      it.platMobil || '',
+      it.jenisMobil || '',
+      it.status || '',
+      it.kmAwal || 0,
+      it.waktuBerangkat ? formatDateTimeID(it.waktuBerangkat) : '',
+      kmAwalGps,
+      kmAwalMaps,
+      it.fotoKmAwal || '',
+      it.catatanBerangkat || '',
       it.kmAkhir !== null ? it.kmAkhir : '',
-      it.totalKm,
-      it.totalBiayaBbm,
-      it.totalLiterBbm,
-      it.totalBiayaParkir,
-      it.totalBiayaEtoll,
-      it.totalBiayaKuli,
-      it.totalBiayaLain,
-      it.totalBiayaSemua,
-      (it.catatanBerangkat ? 'Brgkt: ' + it.catatanBerangkat : '') + (it.catatanCheckIn ? ' · Tiba: ' + it.catatanCheckIn : '')
+      it.waktuCheckIn ? formatDateTimeID(it.waktuCheckIn) : '',
+      kmAkhirGps,
+      kmAkhirMaps,
+      it.fotoKmAkhir || '',
+      it.catatanCheckIn || '',
+      it.totalKm || 0,
+      it.totalBiayaBbm || 0,
+      it.totalLiterBbm || 0,
+      bbmGpsArr.join('; '),
+      bbmFotoArr.join('\n'),
+      it.totalBiayaParkir || 0,
+      parkirData.ket,
+      parkirData.gps,
+      parkirData.foto,
+      it.totalBiayaEtoll || 0,
+      etollData.ket,
+      etollData.gps,
+      etollData.foto,
+      it.totalBiayaKuli || 0,
+      kuliData.ket,
+      kuliData.gps,
+      kuliData.foto,
+      it.totalBiayaLain || 0,
+      lainData.ket,
+      lainData.gps,
+      lainData.foto,
+      it.totalBiayaSemua || 0,
+      effPhotos.length
     ]);
+
+    for (var p = 0; p < effPhotos.length; p++) {
+      var photo = effPhotos[p];
+      var pGps = fmtGps(photo.gpsLat, photo.gpsLng);
+      var pMaps = (photo.gpsLat && photo.gpsLng) ? buildGoogleMapsUrl(photo.gpsLat, photo.gpsLng) : '';
+      sheet2Data.push([
+        allPhotosGlobalIndex++,
+        it.idAktivitas || '',
+        it.tanggal || '',
+        it.namaDriver || '',
+        it.platMobil || '',
+        photo.kategori || '',
+        photo.label || '',
+        photo.nominal || 0,
+        photo.keterangan || '-',
+        photo.waktu ? formatDateTimeID(photo.waktu) : '-',
+        pGps,
+        pMaps,
+        photo.url || ''
+      ]);
+    }
   }
 
   var wb = XLSX.utils.book_new();
-  var ws = XLSX.utils.aoa_to_sheet(data);
-  XLSX.utils.book_append_sheet(wb, ws, 'Laporan Biaya & KM Armada');
+  var ws1 = XLSX.utils.aoa_to_sheet(sheet1Data);
+  var ws2 = XLSX.utils.aoa_to_sheet(sheet2Data);
+  XLSX.utils.book_append_sheet(wb, ws1, 'Laporan Biaya & KM');
+  XLSX.utils.book_append_sheet(wb, ws2, 'Detail Foto & GPS');
   XLSX.writeFile(wb, 'Laporan-Aktivitas-Armada-' + getTodayYMD() + '.xlsx');
-  showToast('File Excel Laporan Armada berhasil diunduh!', 'success');
+  showToast('File Excel Laporan Armada (lengkap dengan GPS & Foto) berhasil diunduh!', 'success');
 }
 
 function exportLaporanLengkapToPdf_(items, summary, filter) {
@@ -7580,41 +7799,135 @@ function exportLaporanLengkapToPdf_(items, summary, filter) {
   }
 
   var doc = new window.jspdf.jsPDF('landscape', 'pt', 'a4');
-  doc.setFontSize(14);
-  doc.text('Laporan Biaya & KM Armada - PIF', 40, 40);
-  doc.setFontSize(9);
-  doc.text('Dicetak pada: ' + new Date().toLocaleString('id-ID'), 40, 56);
 
-  var rows = [];
+  function fmtGps(lat, lng) {
+    if (lat !== undefined && lat !== null && lat !== '' && lng !== undefined && lng !== null && lng !== '') {
+      return Number(lat).toFixed(5) + ', ' + Number(lng).toFixed(5);
+    }
+    return '';
+  }
+
+  // --- HALAMAN 1: TABEL UTAMA REKAP PERJALANAN ---
+  doc.setFontSize(14);
+  doc.text('Laporan Biaya & KM Armada - PIF', 40, 36);
+  doc.setFontSize(8.5);
+  doc.text('Dicetak pada: ' + new Date().toLocaleString('id-ID') + ' · Total ' + items.length + ' Perjalanan Armada', 40, 50);
+
+  var mainRows = [];
+  var allPhotosForPdf = [];
+
   for (var i = 0; i < items.length; i++) {
     var it = items[i];
-    rows.push([
-      it.tanggal,
-      it.namaDriver,
-      it.platMobil,
-      it.kmAwal,
-      it.kmAkhir !== null ? it.kmAkhir : '-',
-      it.totalKm + ' KM',
-      'Rp ' + formatNumberID(it.totalBiayaBbm),
-      'Rp ' + formatNumberID(it.totalBiayaParkir),
-      'Rp ' + formatNumberID(it.totalBiayaEtoll),
-      'Rp ' + formatNumberID(it.totalBiayaKuli),
-      'Rp ' + formatNumberID(it.totalBiayaLain),
-      'Rp ' + formatNumberID(it.totalBiayaSemua)
+    var effPhotos = getEffectivePhotosForTrip_(it);
+
+    var biayaSummaryArr = [];
+    if (it.totalBiayaParkir > 0) biayaSummaryArr.push('Parkir: Rp ' + formatNumberID(it.totalBiayaParkir));
+    if (it.totalBiayaEtoll > 0) biayaSummaryArr.push('eToll: Rp ' + formatNumberID(it.totalBiayaEtoll));
+    if (it.totalBiayaKuli > 0) biayaSummaryArr.push('Kuli: Rp ' + formatNumberID(it.totalBiayaKuli));
+    if (it.totalBiayaLain > 0) biayaSummaryArr.push('Lain: Rp ' + formatNumberID(it.totalBiayaLain));
+
+    var kmAwalStr = formatNumberID(it.kmAwal) + ' KM' + (it.waktuBerangkat ? '\n' + formatTimeOnlyID(it.waktuBerangkat) : '') + (it.gpsBerangkatLat ? '\nGPS: ' + it.gpsBerangkatLat.toFixed(4) + '...' : '');
+    var kmAkhirStr = (it.status === 'Sedang Berangkat')
+      ? 'Sedang Jalan'
+      : (formatNumberID(it.kmAkhir) + ' KM' + (it.waktuCheckIn ? '\n' + formatTimeOnlyID(it.waktuCheckIn) : '') + (it.gpsCheckInLat ? '\nGPS: ' + it.gpsCheckInLat.toFixed(4) + '...' : ''));
+
+    var bbmStr = (it.totalBiayaBbm > 0)
+      ? ('Rp ' + formatNumberID(it.totalBiayaBbm) + (it.totalLiterBbm ? ' (' + it.totalLiterBbm + 'L)' : ''))
+      : 'Rp 0';
+
+    mainRows.push([
+      formatDateID(it.tanggal) + '\n' + (it.idAktivitas || ''),
+      (it.namaDriver || '') + '\n' + (it.platMobil || ''),
+      kmAwalStr,
+      kmAkhirStr,
+      (it.totalKm || 0) + ' KM',
+      bbmStr,
+      biayaSummaryArr.length ? biayaSummaryArr.join('\n') : 'Rp 0',
+      'Rp ' + formatNumberID(it.totalBiayaSemua),
+      effPhotos.length + ' Foto'
     ]);
+
+    for (var p = 0; p < effPhotos.length; p++) {
+      allPhotosForPdf.push({
+        tanggal: formatDateID(it.tanggal),
+        driver: it.namaDriver,
+        plat: it.platMobil,
+        kategori: effPhotos[p].kategori,
+        label: effPhotos[p].label,
+        nominal: effPhotos[p].nominal,
+        keterangan: effPhotos[p].keterangan || '-',
+        waktu: effPhotos[p].waktu ? formatDateTimeID(effPhotos[p].waktu) : '-',
+        gps: fmtGps(effPhotos[p].gpsLat, effPhotos[p].gpsLng),
+        photoUrl: effPhotos[p].url || ''
+      });
+    }
   }
 
   doc.autoTable({
-    startY: 70,
-    head: [['Tanggal', 'Petugas', 'Plat', 'KM Awal', 'KM Akhir', 'Selisih', 'BBM', 'Parkir', 'eToll', 'Kuli', 'Lain', 'Total Biaya']],
-    body: rows,
+    startY: 60,
+    head: [['Tanggal & ID', 'Petugas / Plat', 'KM Awal', 'KM Akhir', 'Selisih', 'BBM (Rp/L)', 'Rincian Biaya Ops', 'Total Biaya', 'Dokumentasi']],
+    body: mainRows,
     theme: 'grid',
-    headStyles: { fillColor: [15, 23, 42] },
-    styles: { fontSize: 7.5 }
+    headStyles: { fillColor: [15, 23, 42], fontSize: 8, fontStyle: 'bold' },
+    bodyStyles: { fontSize: 7.5, lineHeight: 1.2 },
+    columnStyles: {
+      0: { cellWidth: 70 },
+      1: { cellWidth: 80 },
+      2: { cellWidth: 80 },
+      3: { cellWidth: 80 },
+      4: { cellWidth: 55, halign: 'center' },
+      5: { cellWidth: 75, halign: 'right' },
+      6: { cellWidth: 120 },
+      7: { cellWidth: 80, halign: 'right', fontStyle: 'bold' },
+      8: { cellWidth: 65, halign: 'center' }
+    }
   });
 
+  // --- HALAMAN 2+: LAMPIRAN BUKTI FOTO, KOORDINAT GPS, & KETERANGAN ---
+  if (allPhotosForPdf.length) {
+    doc.addPage('landscape', 'a4');
+    doc.setFontSize(13);
+    doc.text('Lampiran Rincian Bukti Foto, Titik Koordinat GPS, & Keterangan Lapangan', 40, 36);
+    doc.setFontSize(8.5);
+    doc.text('Total ' + allPhotosForPdf.length + ' Foto Bukti Lapangan Terverifikasi', 40, 50);
+
+    var photoRows = allPhotosForPdf.map(function (item, idx) {
+      return [
+        idx + 1,
+        item.tanggal,
+        item.driver + '\n' + item.plat,
+        item.kategori,
+        item.label + (item.nominal > 0 ? '\n(Rp ' + formatNumberID(item.nominal) + ')' : ''),
+        item.keterangan,
+        item.waktu,
+        item.gps ? ('GPS: ' + item.gps) : '-',
+        item.photoUrl ? item.photoUrl : '-'
+      ];
+    });
+
+    doc.autoTable({
+      startY: 60,
+      head: [['No', 'Tanggal', 'Petugas / Plat', 'Kategori', 'Label & Biaya', 'Keterangan Supir', 'Waktu', 'Koordinat GPS', 'Link URL Foto Bukti']],
+      body: photoRows,
+      theme: 'grid',
+      headStyles: { fillColor: [30, 41, 59], fontSize: 7.5, fontStyle: 'bold' },
+      bodyStyles: { fontSize: 7, lineHeight: 1.15 },
+      columnStyles: {
+        0: { cellWidth: 25, halign: 'center' },
+        1: { cellWidth: 55 },
+        2: { cellWidth: 75 },
+        3: { cellWidth: 55 },
+        4: { cellWidth: 100 },
+        5: { cellWidth: 120 },
+        6: { cellWidth: 75 },
+        7: { cellWidth: 95 },
+        8: { cellWidth: 160 }
+      }
+    });
+  }
+
   doc.save('Laporan-Biaya-KM-Armada-' + getTodayYMD() + '.pdf');
-  showToast('File PDF Laporan Armada berhasil diunduh!', 'success');
+  showToast('File PDF Laporan Armada (lengkap dengan GPS & Foto) berhasil diunduh!', 'success');
 }
 
 function exportRekapBulananToExcel_(items, grandTotal, periode) {
