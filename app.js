@@ -958,11 +958,11 @@ function renderDashboardView() {
             rowActions = '<button type="button" class="btn btn-emerald btn-sm" onclick="openCompleteOnlineModal(\'' + escapeHtml(d.idTracking) + '\')">' + ICONS.check + '<span>Selesai</span></button>' +
                          ' <button type="button" class="btn btn-secondary btn-sm" onclick="openOrderDetailModal(\'' + escapeHtml(d.idTracking) + '\')" title="Detail">' + ICONS.eye + '</button>';
           } else {
-            rowActions = '<button type="button" class="btn btn-primary btn-sm" onclick="openCheckInModal(\'' + escapeHtml(d.idTracking) + '\')">' + ICONS.mapPin + '<span>Check-In</span></button>' +
+            rowActions = '<button type="button" class="btn btn-primary btn-sm" onclick="openCheckInModal([\'' + escapeHtml(d.idTracking) + '\'])">' + ICONS.mapPin + '<span>Check-In</span></button>' +
                          ' <button type="button" class="btn btn-secondary btn-sm" onclick="openOrderDetailModal(\'' + escapeHtml(d.idTracking) + '\')" title="Detail">' + ICONS.eye + '</button>';
           }
         } else if (d.status === 'Check-In Customer') {
-          rowActions = '<button type="button" class="btn btn-emerald btn-sm" onclick="openCheckOutModal(\'' + escapeHtml(d.idTracking) + '\')">' + ICONS.check + '<span>Check-Out</span></button>' +
+          rowActions = '<button type="button" class="btn btn-emerald btn-sm" onclick="openCheckOutModal([\'' + escapeHtml(d.idTracking) + '\'])">' + ICONS.check + '<span>Check-Out</span></button>' +
                        ' <button type="button" class="btn btn-secondary btn-sm" onclick="openOrderDetailModal(\'' + escapeHtml(d.idTracking) + '\')" title="Detail">' + ICONS.eye + '</button>';
         }
       }
@@ -2528,19 +2528,39 @@ function updateGpsBoxDom() {
 }
 
 function buildSelectedDosSummaryHtml(idTrackings) {
+  if (typeof idTrackings === 'string') {
+    idTrackings = [idTrackings];
+  }
+  var list = (STATE.tracking && STATE.tracking.items && STATE.tracking.items.length)
+    ? STATE.tracking.items
+    : (STATE.dashboardRecent || []);
   var badges = '';
-  for (var i = 0; i < STATE.tracking.items.length; i++) {
-    var item = STATE.tracking.items[i];
+  var foundIds = {};
+  for (var i = 0; i < list.length; i++) {
+    var item = list[i];
     if (idTrackings.indexOf(item.idTracking) !== -1) {
+      foundIds[item.idTracking] = true;
       badges += '<span class="badge badge-info">' + escapeHtml(item.nomorDO) + ' (' + escapeHtml(item.namaCustomer) + ')</span> ';
     }
   }
-  return '<div style="display:flex;flex-wrap:wrap;gap:6px">' + badges + '</div>';
+  if (STATE.dashboardRecent && STATE.dashboardRecent.length) {
+    for (var j = 0; j < STATE.dashboardRecent.length; j++) {
+      var dItem = STATE.dashboardRecent[j];
+      if (idTrackings.indexOf(dItem.idTracking) !== -1 && !foundIds[dItem.idTracking]) {
+        foundIds[dItem.idTracking] = true;
+        badges += '<span class="badge badge-info">' + escapeHtml(dItem.nomorDO) + ' (' + escapeHtml(dItem.namaCustomer) + ')</span> ';
+      }
+    }
+  }
+  return '<div style="display:flex;flex-wrap:wrap;gap:6px">' + (badges || ('<span class="badge badge-info">' + escapeHtml(idTrackings.join(', ')) + '</span>')) + '</div>';
 }
 
 // ==================== MODAL PICK UP, CHECK-IN, CHECK-OUT, GAGAL KIRIM ====================
 
 function openPickUpModal(idTrackings) {
+  if (typeof idTrackings === 'string') {
+    idTrackings = [idTrackings];
+  }
   if (!idTrackings || !idTrackings.length) {
     return;
   }
@@ -2611,6 +2631,9 @@ function openPickUpModal(idTrackings) {
 
 function submitPickUp(isAllKurir) {
   var idTrackings = STATE.modalTargetIds || [];
+  if (typeof idTrackings === 'string') {
+    idTrackings = [idTrackings];
+  }
   if (!STATE.modalGps) {
     showToast('Koordinat GPS wajib terdeteksi sebelum konfirmasi.', 'warning');
     return;
@@ -2745,6 +2768,9 @@ function submitCompleteOnlineDelivery(idTracking) {
 }
 
 function openCheckInModal(idTrackings) {
+  if (typeof idTrackings === 'string') {
+    idTrackings = [idTrackings];
+  }
   if (!idTrackings || !idTrackings.length) {
     return;
   }
@@ -2786,6 +2812,9 @@ function openCheckInModal(idTrackings) {
 
 function submitCheckIn() {
   var idTrackings = STATE.modalTargetIds || [];
+  if (typeof idTrackings === 'string') {
+    idTrackings = [idTrackings];
+  }
   if (!STATE.modalGps) {
     showToast('GPS wajib aktif sebelum Check-In.', 'error');
     return;
@@ -2833,6 +2862,9 @@ function submitCheckIn() {
 }
 
 function openCheckOutModal(idTrackings) {
+  if (typeof idTrackings === 'string') {
+    idTrackings = [idTrackings];
+  }
   if (!idTrackings || !idTrackings.length) {
     return;
   }
@@ -2864,6 +2896,9 @@ function openCheckOutModal(idTrackings) {
 
 function submitCheckOut() {
   var idTrackings = STATE.modalTargetIds || [];
+  if (typeof idTrackings === 'string') {
+    idTrackings = [idTrackings];
+  }
   if (!STATE.modalGps) {
     showToast('GPS wajib aktif sebelum Check-Out.', 'error');
     return;
@@ -2894,6 +2929,9 @@ function submitCheckOut() {
 }
 
 function openFailedModal(idTrackings) {
+  if (typeof idTrackings === 'string') {
+    idTrackings = [idTrackings];
+  }
   if (!idTrackings || !idTrackings.length) {
     return;
   }
@@ -2932,6 +2970,9 @@ function openFailedModal(idTrackings) {
 
 function submitFailedDelivery() {
   var idTrackings = STATE.modalTargetIds || [];
+  if (typeof idTrackings === 'string') {
+    idTrackings = [idTrackings];
+  }
   if (!STATE.modalGps) {
     showToast('GPS wajib aktif saat melaporkan Gagal Kirim.', 'error');
     return;
