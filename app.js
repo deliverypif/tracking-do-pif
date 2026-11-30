@@ -814,17 +814,21 @@ function testApiConnection() {
 
 function fetchDashboardData(forceRefresh, fetchOpts) {
   var silent = Boolean(fetchOpts && fetchOpts.silent);
-  var servedFromCache = !forceRefresh && hasCacheEntry('dashboard_stats') && hasCacheEntry('dashboard_recent');
+  var curUser = (STATE.session && STATE.session.user) || {};
+  var userKey = (curUser.idKaryawan || curUser.divisi || 'anon');
+  var statsKey = 'dashboard_stats_' + userKey;
+  var recentKey = 'dashboard_recent_' + userKey;
+  var servedFromCache = !forceRefresh && hasCacheEntry(statsKey) && hasCacheEntry(recentKey);
   if (!servedFromCache) {
     setSyncVisualState(true, false);
   }
 
   var p1 = callGasApi('getDashboardStats', {}, {
-    cacheKey: 'dashboard_stats',
+    cacheKey: statsKey,
     forceRefresh: Boolean(forceRefresh)
   });
   var p2 = callGasApi('listDeliveryOrders', { page: 1, limit: 50, todayOnly: true }, {
-    cacheKey: 'dashboard_recent',
+    cacheKey: recentKey,
     forceRefresh: Boolean(forceRefresh)
   });
 
@@ -2076,7 +2080,8 @@ function fetchDriverTrackingData(forceRefresh, fetchOpts) {
 
     var newItems = rawItems.filter(function (it) {
       if (isAdminDeliveryRole) {
-        if (it.via === 'Driver PIF' || it.via === 'Driver' || it.via === 'Kurir PIF') {
+        var vLower = String(it.via || 'Driver').trim().toLowerCase();
+        if (vLower === 'driver pif' || vLower === 'driver' || vLower === 'kurir pif') {
           return false;
         }
         return true;
@@ -2168,7 +2173,8 @@ function renderDriverTrackingView() {
 
   var items = (STATE.tracking.items || []).filter(function (it) {
     if (isAdminDeliveryRole) {
-      if (it.via === 'Driver PIF' || it.via === 'Driver' || it.via === 'Kurir PIF') return false;
+      var vLower = String(it.via || 'Driver').trim().toLowerCase();
+      if (vLower === 'driver pif' || vLower === 'driver' || vLower === 'kurir pif') return false;
       return true;
     }
     if (isDriverRole) {
