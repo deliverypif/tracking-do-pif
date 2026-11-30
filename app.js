@@ -487,10 +487,11 @@ function renderApp() {
     pageBody = renderReportView();
   }
 
+  var isWidePage = (STATE.currentPage === 'aktivitas-armada');
   root.innerHTML =
     '<div class="app-shell">' +
       '<header class="topbar">' +
-        '<div class="topbar-inner">' +
+        '<div class="topbar-inner' + (isWidePage ? ' wide-topbar' : '') + '">' +
           '<div class="brand-wrap">' +
             '<div class="brand-mark">' + ICONS.truck + '</div>' +
             '<div class="brand-text">' +
@@ -513,7 +514,7 @@ function renderApp() {
           '</nav>' +
         '</div>' +
       '</header>' +
-      '<main class="main-content" id="page-container">' + pageBody + '</main>' +
+      '<main class="main-content' + (isWidePage ? ' wide-main-content' : '') + '" id="page-container">' + pageBody + '</main>' +
     '</div>';
 }
 
@@ -7160,30 +7161,30 @@ function renderLaporanBiayaKMArmadaTab_() {
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
 
-      // Format KM Awal
+      // Format KM Awal (Kompak & Jam Ringkas)
       var kmAwalGpsUrl = (it.gpsBerangkatLat && it.gpsBerangkatLng) ? buildGoogleMapsUrl(it.gpsBerangkatLat, it.gpsBerangkatLng) : '';
       var kmAwalHtml =
-        '<div style="font-weight:700;white-space:nowrap">' + formatNumberID(it.kmAwal) + ' KM</div>' +
-        '<div style="font-size:11.5px;color:#64748b;white-space:nowrap">' + formatDateTimeID(it.waktuBerangkat) + '</div>' +
-        (kmAwalGpsUrl ? '<div style="font-size:11px;white-space:nowrap"><a href="' + escapeHtml(kmAwalGpsUrl) + '" target="_blank" rel="noopener" style="color:#2563eb;text-decoration:none">📍 GPS: ' + it.gpsBerangkatLat.toFixed(5) + '...</a></div>' : '') +
-        (it.catatanBerangkat ? '<div style="font-size:10.5px;color:#64748b;max-width:130px;white-space:normal;line-height:1.2;margin-top:2px">Ket: ' + escapeHtml(it.catatanBerangkat) + '</div>' : '');
+        '<div style="font-weight:700">' + formatNumberID(it.kmAwal) + ' KM</div>' +
+        '<div style="font-size:10.5px;color:#64748b;margin-top:1px">🕒 ' + formatTimeOnlyID(it.waktuBerangkat) + '</div>' +
+        (kmAwalGpsUrl ? '<div style="font-size:10.5px;margin-top:1px"><a href="' + escapeHtml(kmAwalGpsUrl) + '" target="_blank" rel="noopener" style="color:#2563eb;text-decoration:none" title="Buka GPS di Google Maps">📍 GPS</a></div>' : '') +
+        (it.catatanBerangkat ? '<div style="font-size:10px;color:#64748b;max-width:110px;line-height:1.2;margin:1px auto 0" title="' + escapeHtml(it.catatanBerangkat) + '">' + escapeHtml(it.catatanBerangkat) + '</div>' : '');
 
-      // Format KM Akhir
+      // Format KM Akhir (Kompak & Jam Ringkas)
       var kmAkhirGpsUrl = (it.gpsCheckInLat && it.gpsCheckInLng) ? buildGoogleMapsUrl(it.gpsCheckInLat, it.gpsCheckInLng) : '';
       var kmAkhirHtml = (it.status === 'Sedang Berangkat')
-        ? '<span class="badge" style="background:#fef3c7;color:#92400e;font-size:11px;white-space:nowrap">Sedang Jalan</span>'
-        : ('<div style="font-weight:700;white-space:nowrap">' + formatNumberID(it.kmAkhir) + ' KM</div>' +
-           '<div style="font-size:11.5px;color:#64748b;white-space:nowrap">' + formatDateTimeID(it.waktuCheckIn) + '</div>' +
-           (kmAkhirGpsUrl ? '<div style="font-size:11px;white-space:nowrap"><a href="' + escapeHtml(kmAkhirGpsUrl) + '" target="_blank" rel="noopener" style="color:#2563eb;text-decoration:none">📍 GPS: ' + it.gpsCheckInLat.toFixed(5) + '...</a></div>' : ''));
+        ? '<span class="badge" style="background:#fef3c7;color:#92400e;font-size:10.5px;padding:3px 6px;white-space:nowrap">Sedang Jalan</span>'
+        : ('<div style="font-weight:700">' + formatNumberID(it.kmAkhir) + ' KM</div>' +
+           '<div style="font-size:10.5px;color:#64748b;margin-top:1px">🕒 ' + formatTimeOnlyID(it.waktuCheckIn) + '</div>' +
+           (kmAkhirGpsUrl ? '<div style="font-size:10.5px;margin-top:1px"><a href="' + escapeHtml(kmAkhirGpsUrl) + '" target="_blank" rel="noopener" style="color:#2563eb;text-decoration:none" title="Buka GPS di Google Maps">📍 GPS</a></div>' : ''));
 
       // Selisih KM
-      var selisihKmHtml = '<div style="font-weight:800;font-size:13px;white-space:nowrap">' + formatNumberID(it.totalKm) + ' KM</div>';
+      var selisihKmHtml = '<div style="font-weight:800;font-size:12px">' + formatNumberID(it.totalKm) + ' KM</div>';
 
       // BBM (Titik koordinat GPS tidak ditampilkan di menu ini sesuai permintaan pengguna)
       var bbmHtml = (it.totalBiayaBbm > 0)
-        ? ('<div style="white-space:nowrap;font-weight:700">Rp ' + formatNumberID(it.totalBiayaBbm) + '</div>' +
-           (it.totalLiterBbm ? ('<div style="font-size:11.5px;color:#64748b;white-space:nowrap">(' + (it.totalLiterBbm || 0) + 'L)</div>') : ''))
-        : '<span style="color:#64748b;white-space:nowrap">Rp 0 (0L)</span>';
+        ? ('<div style="font-weight:700">Rp ' + formatNumberID(it.totalBiayaBbm) + '</div>' +
+           (it.totalLiterBbm ? ('<div style="font-size:10.5px;color:#64748b">(' + (it.totalLiterBbm || 0) + 'L)</div>') : ''))
+        : '<span style="color:#94a3b8">Rp 0</span>';
 
       // Parkir, eToll, Kuli, Lain-lain (Hanya nominal bersih di tabel, koordinat GPS & keterangan muncul saat tekan foto)
       var parkirHtml = renderBiayaCellNominalOnly_(it.totalBiayaParkir, '#6b21a8');
@@ -7192,7 +7193,7 @@ function renderLaporanBiayaKMArmadaTab_() {
       var lainHtml = renderBiayaCellNominalOnly_(it.totalBiayaLain, '#334155');
 
       // Total Biaya
-      var totalBiayaHtml = '<div style="font-weight:800;font-size:13.5px;color:#0f172a;white-space:nowrap">Rp ' + formatNumberID(it.totalBiayaSemua) + '</div>';
+      var totalBiayaHtml = '<div style="font-weight:800;font-size:12.5px;color:#0f172a">Rp ' + formatNumberID(it.totalBiayaSemua) + '</div>';
 
       // Reconstruct effective photos if needed
       var effectivePhotos = (it.photos && it.photos.length) ? it.photos.slice() : [];
@@ -7218,38 +7219,38 @@ function renderLaporanBiayaKMArmadaTab_() {
         photos: effectivePhotos
       };
 
-      // Foto Lightbox Button
+      // Foto Lightbox Button (Kompak & Rapi)
       var photoCount = effectivePhotos.length;
       var fotoBtnHtml = (photoCount > 0)
-        ? ('<button type="button" class="btn btn-secondary btn-sm" onclick="openTripPhotosModal(\'' + escapeHtml(it.idAktivitas) + '\')" style="white-space:nowrap">' +
-            ICONS.eye + '<span style="margin-left:4px">Lihat Foto (' + photoCount + ')</span>' +
+        ? ('<button type="button" class="btn btn-secondary btn-xs-foto" onclick="openTripPhotosModal(\'' + escapeHtml(it.idAktivitas) + '\')">' +
+            ICONS.eye + '<span style="margin-left:3px">Foto (' + photoCount + ')</span>' +
            '</button>')
-        : '<span style="color:#94a3b8;font-size:11.5px;white-space:nowrap">Tidak ada foto</span>';
+        : '<span style="color:#94a3b8;font-size:10.5px">Tidak ada</span>';
 
       rowsHtml +=
         '<tr>' +
-          '<td style="white-space:nowrap;vertical-align:top">' +
-            '<div style="font-weight:700">' + formatDateID(it.tanggal) + '</div>' +
-            '<div style="font-size:11px;color:#64748b">' + escapeHtml(it.idAktivitas) + '</div>' +
+          '<td>' +
+            '<div style="font-weight:700;white-space:nowrap">' + formatDateID(it.tanggal) + '</div>' +
+            '<div style="font-size:10px;color:#64748b;white-space:nowrap">' + escapeHtml(it.idAktivitas) + '</div>' +
           '</td>' +
-          '<td style="white-space:nowrap;vertical-align:top">' +
-            '<div style="font-weight:700">' + escapeHtml(it.namaDriver) + '</div>' +
-            '<div style="font-size:11px;color:#64748b">Driver PIF</div>' +
+          '<td>' +
+            '<div style="font-weight:700;white-space:nowrap">' + escapeHtml(it.namaDriver) + '</div>' +
+            '<div style="font-size:10px;color:#64748b;white-space:nowrap">Driver PIF</div>' +
           '</td>' +
-          '<td style="white-space:nowrap;vertical-align:top">' +
-            '<div style="font-weight:800">' + escapeHtml(it.platMobil) + '</div>' +
-            '<div style="font-size:11.5px;color:#64748b">' + escapeHtml(it.jenisMobil || 'Armada') + '</div>' +
+          '<td>' +
+            '<div style="font-weight:800;white-space:nowrap">' + escapeHtml(it.platMobil) + '</div>' +
+            '<div style="font-size:10px;color:#64748b;white-space:nowrap">' + escapeHtml(it.jenisMobil || 'Armada') + '</div>' +
           '</td>' +
-          '<td style="white-space:nowrap;vertical-align:top">' + kmAwalHtml + '</td>' +
-          '<td style="white-space:nowrap;vertical-align:top">' + kmAkhirHtml + '</td>' +
-          '<td style="white-space:nowrap;vertical-align:top">' + selisihKmHtml + '</td>' +
-          '<td style="white-space:nowrap;vertical-align:top">' + bbmHtml + '</td>' +
-          '<td style="white-space:nowrap;vertical-align:top">' + parkirHtml + '</td>' +
-          '<td style="white-space:nowrap;vertical-align:top">' + etollHtml + '</td>' +
-          '<td style="white-space:nowrap;vertical-align:top">' + kuliHtml + '</td>' +
-          '<td style="white-space:nowrap;vertical-align:top">' + lainHtml + '</td>' +
-          '<td style="white-space:nowrap;vertical-align:top">' + totalBiayaHtml + '</td>' +
-          '<td style="white-space:nowrap;vertical-align:top">' + fotoBtnHtml + '</td>' +
+          '<td>' + kmAwalHtml + '</td>' +
+          '<td>' + kmAkhirHtml + '</td>' +
+          '<td>' + selisihKmHtml + '</td>' +
+          '<td>' + bbmHtml + '</td>' +
+          '<td>' + parkirHtml + '</td>' +
+          '<td>' + etollHtml + '</td>' +
+          '<td>' + kuliHtml + '</td>' +
+          '<td>' + lainHtml + '</td>' +
+          '<td>' + totalBiayaHtml + '</td>' +
+          '<td>' + fotoBtnHtml + '</td>' +
         '</tr>';
     }
   }
@@ -7284,9 +7285,9 @@ function renderLaporanBiayaKMArmadaTab_() {
     '</div>' +
 
     // Table
-    '<div class="card">' +
-      '<div class="table-responsive">' +
-        '<table class="data-table">' +
+    '<div class="card armada-table-card">' +
+      '<div class="armada-table-wrap">' +
+        '<table class="data-table armada-compact-table">' +
           '<thead>' +
             '<tr>' +
               '<th>TANGGAL</th>' +

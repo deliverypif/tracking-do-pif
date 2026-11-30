@@ -2354,6 +2354,114 @@ table.data-table {
   border-radius: 3px;
 }
 
+/* ============================================================================
+   AKTIVITAS ARMADA: TAMPILAN 1 LAYAR PENUH (100% FIT - NO HORIZONTAL SCROLL)
+   ============================================================================ */
+
+.main-content.wide-main-content {
+  max-width: 98% !important;
+  width: 98% !important;
+  margin: 0 auto !important;
+  padding: 16px 8px 48px !important;
+}
+
+.topbar-inner.wide-topbar {
+  max-width: 98% !important;
+  width: 98% !important;
+  margin: 0 auto !important;
+  padding: 0 12px !important;
+}
+
+.card.armada-table-card {
+  padding: 10px 8px 16px !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+}
+
+.armada-table-wrap {
+  width: 100% !important;
+  overflow-x: auto;
+}
+
+@media (min-width: 1024px) {
+  .armada-table-wrap {
+    overflow-x: visible !important;
+  }
+}
+
+table.data-table.armada-compact-table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  font-size: 11.5px !important;
+}
+
+table.data-table.armada-compact-table thead th {
+  padding: 8px 4px !important;
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.02em !important;
+  background: #f1f5f9 !important;
+  color: #334155 !important;
+  border-bottom: 2px solid #cbd5e1 !important;
+  white-space: nowrap !important;
+  text-align: center;
+}
+
+table.data-table.armada-compact-table thead th:nth-child(1),
+table.data-table.armada-compact-table thead th:nth-child(2),
+table.data-table.armada-compact-table thead th:nth-child(3) {
+  text-align: left !important;
+  padding-left: 6px !important;
+}
+
+table.data-table.armada-compact-table thead th:nth-child(7),
+table.data-table.armada-compact-table thead th:nth-child(8),
+table.data-table.armada-compact-table thead th:nth-child(9),
+table.data-table.armada-compact-table thead th:nth-child(10),
+table.data-table.armada-compact-table thead th:nth-child(11),
+table.data-table.armada-compact-table thead th:nth-child(12) {
+  text-align: right !important;
+  padding-right: 6px !important;
+}
+
+table.data-table.armada-compact-table tbody td {
+  padding: 7px 4px !important;
+  font-size: 11px !important;
+  line-height: 1.25 !important;
+  vertical-align: middle !important;
+  text-align: center;
+  border-bottom: 1px solid #f1f5f9 !important;
+}
+
+table.data-table.armada-compact-table tbody td:nth-child(1),
+table.data-table.armada-compact-table tbody td:nth-child(2),
+table.data-table.armada-compact-table tbody td:nth-child(3) {
+  text-align: left !important;
+  padding-left: 6px !important;
+}
+
+table.data-table.armada-compact-table tbody td:nth-child(7),
+table.data-table.armada-compact-table tbody td:nth-child(8),
+table.data-table.armada-compact-table tbody td:nth-child(9),
+table.data-table.armada-compact-table tbody td:nth-child(10),
+table.data-table.armada-compact-table tbody td:nth-child(11),
+table.data-table.armada-compact-table tbody td:nth-child(12) {
+  text-align: right !important;
+  padding-right: 6px !important;
+}
+
+.btn-xs-foto {
+  padding: 3px 6px !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  border-radius: 5px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  white-space: nowrap !important;
+  line-height: 1.15 !important;
+}
+
 
 
 

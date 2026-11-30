@@ -86,6 +86,19 @@ function formatDateTimeID(iso) {
   return dd + ' ' + mm + ' ' + yyyy + ', ' + hh + ':' + mi;
 }
 
+function formatTimeOnlyID(iso) {
+  if (!iso) {
+    return '-';
+  }
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) {
+    return escapeHtml(iso);
+  }
+  var hh = String(d.getHours()).padStart(2, '0');
+  var mi = String(d.getMinutes()).padStart(2, '0');
+  return hh + ':' + mi;
+}
+
 function formatTanggalIndo(val) {
   if (!val) {
     return '-';
